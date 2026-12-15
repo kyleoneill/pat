@@ -3,7 +3,6 @@ use mongodb::{
     Collection, bson,
     bson::{Bson, doc, oid::ObjectId},
 };
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::{
     db::{MongoModel, PatDatabase},
@@ -12,6 +11,7 @@ use crate::{
         Category, Reminder,
         validation::{CreateCategorySchema, CreateReminderSchema, UpdateReminderSchema},
     },
+    util::current_unix_time,
 };
 
 impl MongoModel for Reminder {
@@ -84,7 +84,7 @@ pub async fn delete_category_by_id(db_handle: &PatDatabase, category_id: String,
 
 // Reminders
 pub async fn insert_reminder(db_handle: &PatDatabase, data: &CreateReminderSchema, user_id: String) -> Result<Reminder, DbError> {
-    let date_time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64;
+    let date_time = current_unix_time();
 
     // TODO: Verify that all category IDs exist
 

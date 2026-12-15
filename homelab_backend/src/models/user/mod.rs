@@ -34,6 +34,7 @@ impl From<AuthLevel> for Bson {
     }
 }
 
+// TODO: DB impls should be in the db file
 impl From<Bson> for AuthLevel {
     fn from(value: Bson) -> Self {
         match value {

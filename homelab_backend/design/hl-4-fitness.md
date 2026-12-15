@@ -29,25 +29,30 @@ but this will be less efficient for reading as each request will have to parse a
 Each of these will need some identifier. The nutrition profile, food component, and meal structs should be associated
 with a user.
 
-- Nutrition Profile
+- `NutritionProfile`
   - Height feet
   - Height inches
-  - Weight
   - Current weight
   - Desired weight
   - Weekly desired change
-- Food Item
+- `FoodItem`
+  - Slug
+  - Name
   - Calories
   - Protein
   - Fat
+  - Carbs
   - Other data
-- Food Component
+- `FoodComponent`
   - Food item
   - Unit of measure (like, 'cup')
   - Amount
     - This will just be a number and paired with "unit of measure"
-- Meal
+- `Meal`
   - List of Food Component
+
+`NutritionProfile`, `FoodItem`, and `Meal` will all be new collections in the database. `FoodComponent` will be
+data nested under `Meal`.
 
 ## Exercise
 A user should be able to enter a workout, which contains a date and a list of exercises done. This list should be a
@@ -55,19 +60,31 @@ bundling of an exercise type, sets, and reps. For convenience, a user should als
 of exercises, sets, and reps so a bundling of data can be used repeatedly.
 
 ### New Structs
-- Exercise
+- `Exercise`
   - Name
   - Body part
-- WorkoutExercise
-  - `Exercise`
+- `ExerciseAmount`
+  - `Exercise` id
   - Sets
   - Reps
-- ExerciseGroup
+- `ExerciseGroup`
   - Name
-  - List of `WorkoutExercise`
-- Workout
+  - List of `ExerciseAmount`
+- `Workout`
   - User identifier
   - Date
-  - List of `WorkoutExercise`
+  - List of `ExerciseAmount`
     - The frontend should allow a user to select an `ExerciseGroup` to autopopulate this
-  - Workout length
+  - Workout length in minutes (optional)
+
+Alternatively, `Workout` can just store an id for an `ExerciseGroup` to make storage simpler.
+
+`Exercise`, `ExerciseGroup`, and `Workout` will be new collections in the database. `ExerciseAmount` will be data nested
+under `ExerciseGroup`.
+
+### Future Considerations
+Exercises should be static data (creating is fine when there is a single user). Ideally, the frontend would have images
+or gifs associated with each exercise. It would be easiest to facilitate this by storing static data, rather than
+requiring a user to upload an image. Data made now could just be migrated into static data owned by an admin or a
+system user, maybe. A hard break onto dedicated static data outside the db would require `ExerciseGroup` and `Workout`
+data being made to be repaired.

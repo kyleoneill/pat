@@ -9,6 +9,7 @@ use std::fmt;
 
 pub mod chat_helpers;
 pub mod games_helpers;
+pub mod health_helpers;
 pub mod log_helpers;
 pub mod reminder_helpers;
 pub mod user_helpers;
@@ -138,9 +139,16 @@ pub async fn delete_request(test_helper: &TestHelper, path: &str, token: &str) -
 }
 
 pub fn read_error_message(body: Bytes) -> String {
-    let res: Map<String, Value> = serde_json::from_slice(body.as_ref()).unwrap();
-    match res.get("msg").expect("Failed to read 'msg' field in an error message") {
-        Value::String(error_msg) => error_msg.to_owned(),
-        _ => panic!("Failed to convert error message from response into a string"),
+    match serde_json::from_slice::<Map<String, Value>>(body.as_ref()) {
+        Ok(res) => match res.get("msg").expect("Failed to read 'msg' field in an error message") {
+            Value::String(error_msg) => error_msg.to_owned(),
+            _ => panic!("Failed to convert error message from response into a string"),
+        },
+        Err(_e) => {
+            // TODO: Axum returns plain text default responses when invalid data is passed to a
+            //       JSON extractor, and this should be replaced with custom error handling
+            //       Issue: https://github.com/kyleoneill/pat/issues/64
+            String::from_utf8(body.to_vec()).unwrap()
+        }
     }
 }

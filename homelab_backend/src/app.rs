@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, mpsc},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 use axum::http::header::{
@@ -29,11 +29,12 @@ use mongodb::Database;
 use tower_http::trace::DefaultMakeSpan;
 
 use crate::{
-    api::{chat_controller, games_controller, log_controller, reminder_controller, user_controller},
+    api::{chat_controller, games_controller, health_controller, log_controller, reminder_controller, user_controller},
     db::PatDatabase,
     logger,
     models::{chat::packet::WebSocketResponse, user::jwt::get_and_decode_auth_token},
     tasks::{log_creation_task, task_manager::TaskManager},
+    util::current_unix_time,
 };
 
 const LOGGABLE_METHODS: [Method; 4] = [Method::GET, Method::PUT, Method::POST, Method::DELETE];
@@ -86,7 +87,8 @@ pub async fn generate_app(database: Database) -> (Router, Arc<Mutex<TaskManager>
         .merge(log_controller::log_routes())
         .merge(reminder_controller::reminder_routes())
         .merge(games_controller::games_routes())
-        .merge(chat_controller::chat_routes());
+        .merge(chat_controller::chat_routes())
+        .merge(health_controller::health_routes());
 
     // Create a channel to pass log information to the db write task
     let (log_tx, log_rx) = mpsc::channel();
@@ -99,7 +101,7 @@ pub async fn generate_app(database: Database) -> (Router, Arc<Mutex<TaskManager>
             if LOGGABLE_METHODS.contains(request.method()) {
                 // If a request does not have an associated user id, mark it as -1
                 let user_id = get_and_decode_auth_token(request.headers(), app_secret.as_str()).unwrap_or("-1".to_string());
-                let date_time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64;
+                let date_time = current_unix_time();
                 let new_task = log_creation_task::LogCreationTask::new(request.method().to_string(), request.uri().to_string(), user_id, date_time);
                 // TODO: More comprehensive logging
                 // This currently logs directly to the console, but might not in the future.

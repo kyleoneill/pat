@@ -5,6 +5,7 @@ use crate::{
     models::{
         chat::{chat_channel::ChatChannel, message::ChatMessage},
         games::ConnectionGame,
+        health::{exercise::Exercise, exercise_group::ExerciseGroup, workout::Workout},
         reminder::Category,
         user::{AuthLevel, User, user_db::db_create_user},
     },
@@ -50,6 +51,11 @@ pub async fn check_indexes(db_handle: &PatDatabase) {
     // Chat
     create_chat_channels_indexes(db_handle).await;
     create_chat_message_indexes(db_handle).await;
+
+    // Health
+    create_exercise_indexes(db_handle).await;
+    create_exercise_group_indexes(db_handle).await;
+    create_workout_indexes(db_handle).await;
 }
 
 pub async fn create_user_indexes(db_handle: &PatDatabase) {
@@ -123,4 +129,38 @@ pub async fn create_chat_message_indexes(db_handle: &PatDatabase) {
         .create_index(category_index)
         .await
         .expect("Failed to create a channel_and_atomic_ids index on the chat_messages collection");
+}
+
+pub async fn create_exercise_indexes(db_handle: &PatDatabase) {
+    let collection: Collection<Exercise> = db_handle.get_collection();
+
+    // Slug index, unique on slug and owner_id
+    let category_index_options = IndexOptions::builder().unique(true).name(Some("slug_and_owner_id".to_owned())).build();
+    let category_index = IndexModel::builder()
+        .keys(doc! {"slug": 1, "owner_id": 1})
+        .options(category_index_options)
+        .build();
+    collection
+        .create_index(category_index)
+        .await
+        .expect("Failed to create a slug_and_owner_id index on the exercise collection");
+}
+
+pub async fn create_exercise_group_indexes(db_handle: &PatDatabase) {
+    let collection: Collection<ExerciseGroup> = db_handle.get_collection();
+
+    // Slug index, unique on slug and owner_id
+    let category_index_options = IndexOptions::builder().unique(true).name(Some("slug_and_owner_id".to_owned())).build();
+    let category_index = IndexModel::builder()
+        .keys(doc! {"slug": 1, "owner_id": 1})
+        .options(category_index_options)
+        .build();
+    collection
+        .create_index(category_index)
+        .await
+        .expect("Failed to create a slug_and_owner_id index on the exercise_group collection");
+}
+
+pub async fn create_workout_indexes(db_handle: &PatDatabase) {
+    let _collection: Collection<Workout> = db_handle.get_collection();
 }
