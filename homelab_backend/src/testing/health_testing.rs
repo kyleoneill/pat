@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod health_testing {
     use hyper::StatusCode;
+    use serde_json::json;
 
     use crate::testing::{
         TestHelper,
@@ -14,6 +15,8 @@ mod health_testing {
     #[tokio::test]
     async fn health_feature_crud() {
         let helper = TestHelper::init().await;
+
+        let new_name = "This is a new name for update data";
 
         // Create a user
         let username = "foo";
@@ -70,7 +73,12 @@ mod health_testing {
             ),
         };
 
-        // TODO: Update
+        // Update an exercise
+        let exercise_update_data = json!({"name": new_name});
+        let updated_exercise = update_exercise(&helper, token.as_str(), exercise.id.as_str(), exercise_update_data)
+            .await
+            .unwrap();
+        assert_eq!(updated_exercise.name.as_str(), new_name);
 
         // Try to delete an exercise a user does not own
         match delete_exercise(&helper, token_user_two.as_str(), exercise.id.as_str()).await {
@@ -155,7 +163,12 @@ mod health_testing {
             ),
         };
 
-        // TODO: Update
+        // Update an exercise group
+        let exercise_group_update_data = json!({"name": new_name});
+        let updated_exercise_group = update_exercise_group(&helper, token.as_str(), exercise_group.id.as_str(), exercise_group_update_data)
+            .await
+            .unwrap();
+        assert_eq!(updated_exercise_group.name.as_str(), new_name);
 
         // Try to delete an exercise group a user does not own
         match delete_exercise_group(&helper, token_user_two.as_str(), exercise_group.id.as_str()).await {
@@ -217,7 +230,12 @@ mod health_testing {
             ),
         };
 
-        // TODO: Update
+        // Update a workout
+        let workout_update_data = json!({"workout_length": 5});
+        let updated_workout = update_workout(&helper, token.as_str(), workout.id.as_str(), workout_update_data)
+            .await
+            .unwrap();
+        assert_eq!(updated_workout.workout_length, Some(5));
 
         // Try to delete a workout a user does not own
         match delete_workout(&helper, token_user_two.as_str(), workout.id.as_str()).await {

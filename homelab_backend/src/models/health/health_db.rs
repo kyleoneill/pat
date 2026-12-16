@@ -1,4 +1,5 @@
-use mongodb::bson::{Bson, Document, doc};
+use mongodb::bson;
+use mongodb::bson::{Bson, doc};
 
 use crate::{
     db::{MongoModel, PatDatabase, str_to_object_id},
@@ -90,12 +91,21 @@ pub async fn db_list_exercises(db_handle: &PatDatabase, user_id: &str) -> Result
     db_handle.find(filter_doc).await
 }
 
-#[allow(dead_code)]
-pub async fn db_update_exercise_by_id(db_handle: &PatDatabase, user_id: &str, id: &str, update_doc: Document) -> Result<Exercise, DbError> {
+pub async fn db_update_exercise_by_id(
+    db_handle: &PatDatabase,
+    user_id: &str,
+    id: &str,
+    update_data: validation::UpdateExerciseSchema,
+) -> Result<Exercise, DbError> {
     let exercise_id = str_to_object_id(id)?;
     let filter_doc = doc! {
         "_id": Bson::ObjectId(exercise_id),
         "user_id": user_id,
+    };
+
+    let update_doc = match bson::to_document(&update_data) {
+        Ok(res) => res,
+        Err(_) => return Err(DbError::UnhandledException("Failed to process update request data".to_string())),
     };
 
     db_handle.find_and_update_one(filter_doc, update_doc).await
@@ -159,17 +169,21 @@ pub async fn db_list_exercise_groups(db_handle: &PatDatabase, user_id: &str) -> 
     db_handle.find(filter_doc).await
 }
 
-#[allow(dead_code)]
 pub async fn db_update_exercise_group_by_id(
     db_handle: &PatDatabase,
     user_id: &str,
     id: &str,
-    update_doc: Document,
+    update_data: validation::UpdateExerciseGroupSchema,
 ) -> Result<ExerciseGroup, DbError> {
     let exercise_group_id = str_to_object_id(id)?;
     let filter_doc = doc! {
         "_id": Bson::ObjectId(exercise_group_id),
         "user_id": user_id,
+    };
+
+    let update_doc = match bson::to_document(&update_data) {
+        Ok(res) => res,
+        Err(_) => return Err(DbError::UnhandledException("Failed to process update request data".to_string())),
     };
 
     db_handle.find_and_update_one(filter_doc, update_doc).await
@@ -224,12 +238,21 @@ pub async fn db_list_workouts(db_handle: &PatDatabase, user_id: &str) -> Result<
     db_handle.find(filter_doc).await
 }
 
-#[allow(dead_code)]
-pub async fn db_update_workout_id(db_handle: &PatDatabase, user_id: &str, id: &str, update_doc: Document) -> Result<Workout, DbError> {
+pub async fn db_update_workout_by_id(
+    db_handle: &PatDatabase,
+    user_id: &str,
+    id: &str,
+    update_data: validation::UpdateWorkoutSchema,
+) -> Result<Workout, DbError> {
     let workout_id = str_to_object_id(id)?;
     let filter_doc = doc! {
         "_id": Bson::ObjectId(workout_id),
         "user_id": user_id,
+    };
+
+    let update_doc = match bson::to_document(&update_data) {
+        Ok(res) => res,
+        Err(_) => return Err(DbError::UnhandledException("Failed to process update request data".to_string())),
     };
 
     db_handle.find_and_update_one(filter_doc, update_doc).await

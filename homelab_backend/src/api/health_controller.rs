@@ -7,16 +7,18 @@ use crate::models::health::{
     health_db::{
         db_delete_exercise_by_id, db_delete_exercise_group_by_id, db_delete_workout_by_id, db_get_exercise_by_id, db_get_exercise_group_by_id,
         db_get_workout_by_id, db_insert_exercise, db_insert_exercise_group, db_insert_workout, db_list_exercise_groups, db_list_exercises,
-        db_list_workouts,
+        db_list_workouts, db_update_exercise_by_id, db_update_exercise_group_by_id, db_update_workout_by_id,
     },
-    validation::{CreateExerciseGroupSchema, CreateExerciseSchema, CreateWorkoutSchema},
+    validation::{
+        CreateExerciseGroupSchema, CreateExerciseSchema, CreateWorkoutSchema, UpdateExerciseGroupSchema, UpdateExerciseSchema, UpdateWorkoutSchema,
+    },
     workout::Workout,
 };
 use axum::{
     Json, Router,
     extract::{Path, State},
     http::header::HeaderMap,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
 };
 use std::sync::Arc;
 
@@ -26,19 +28,19 @@ pub fn health_routes() -> Router<Arc<AppState>> {
         .route("/health/exercise", post(create_exercise))
         .route("/health/exercise", get(list_exercises))
         .route("/health/exercise/{exercise_id}", get(get_exercise))
-        // TODO .route("/health/exercise/{exercise_id}", put(update_exercise))
+        .route("/health/exercise/{exercise_id}", put(update_exercise))
         .route("/health/exercise/{exercise_id}", delete(delete_exercise))
         // Exercise Group
         .route("/health/exercise_group", post(create_exercise_group))
         .route("/health/exercise_group", get(list_exercise_groups))
         .route("/health/exercise_group/{exercise_group_id}", get(get_exercise_group))
-        // TODO .route("/health/exercise_group/{exercise_group_id}", put(update_exercise_group))
+        .route("/health/exercise_group/{exercise_group_id}", put(update_exercise_group))
         .route("/health/exercise_group/{exercise_group_id}", delete(delete_exercise_group))
         // Workout
         .route("/health/workout", post(create_workout))
         .route("/health/workout", get(list_workouts))
         .route("/health/workout/{workout_id}", get(get_workout))
-        // TODO .route("/health/workout/{workout_id}", put(update_workout))
+        .route("/health/workout/{workout_id}", put(update_workout))
         .route("/health/workout/{workout_id}", delete(delete_workout))
 }
 
@@ -81,23 +83,21 @@ async fn get_exercise(State(app_state): State<Arc<AppState>>, headers: HeaderMap
     }
 }
 
-// async fn update_exercise(
-//     State(app_state): State<Arc<AppState>>,
-//     headers: HeaderMap,
-//     Path(exercise_id): Path<String>,
-//     Json(update_data): Json<UpdateExerciseSchema>,
-// ) -> ReturnData<Exercise> {
-//     let pool = &app_state.db;
-//     let user = match get_user_from_auth_header(pool, &headers, &app_state.config.app_secret).await {
-//         Ok(user) => user,
-//         Err(e) => return e.into(),
-//     };
-//     let update_doc = todo!();
-//     match db_update_exercise_by_id(pool, user.get_id().as_str(), exercise_id.as_str(), update_doc).await {
-//         Ok(exercise) => ReturnData::ok(exercise),
-//         Err(db_err) => db_err.into(),
-//     }
-// }
+async fn update_exercise(
+    State(app_state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(exercise_id): Path<String>,
+    Json(update_data): Json<UpdateExerciseSchema>,
+) -> ReturnData<Exercise> {
+    let (pool, user) = match read_auth_header(&app_state, &headers).await {
+        Ok(res) => res,
+        Err(e) => return e.into(),
+    };
+    match db_update_exercise_by_id(pool, user.get_id().as_str(), exercise_id.as_str(), update_data).await {
+        Ok(exercise) => ReturnData::ok(exercise),
+        Err(db_err) => db_err.into(),
+    }
+}
 
 async fn delete_exercise(State(app_state): State<Arc<AppState>>, headers: HeaderMap, Path(exercise_id): Path<String>) -> ReturnData<()> {
     let (pool, user) = match read_auth_header(&app_state, &headers).await {
@@ -153,23 +153,21 @@ async fn get_exercise_group(
     }
 }
 
-// async fn update_exercise_group(
-//     State(app_state): State<Arc<AppState>>,
-//     headers: HeaderMap,
-//     Path(exercise_id): Path<String>,
-//     Json(update_data): Json<UpdateExerciseSchema>,
-// ) -> ReturnData<ExerciseGroup> {
-//     let pool = &app_state.db;
-//     let user = match get_user_from_auth_header(pool, &headers, &app_state.config.app_secret).await {
-//         Ok(user) => user,
-//         Err(e) => return e.into(),
-//     };
-//     let update_doc = todo!();
-//     match db_update_exercise_by_id(pool, user.get_id().as_str(), exercise_id.as_str(), update_doc).await {
-//         Ok(exercise) => ReturnData::ok(exercise),
-//         Err(db_err) => db_err.into(),
-//     }
-// }
+async fn update_exercise_group(
+    State(app_state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(exercise_group_id): Path<String>,
+    Json(update_data): Json<UpdateExerciseGroupSchema>,
+) -> ReturnData<ExerciseGroup> {
+    let (pool, user) = match read_auth_header(&app_state, &headers).await {
+        Ok(res) => res,
+        Err(e) => return e.into(),
+    };
+    match db_update_exercise_group_by_id(pool, user.get_id().as_str(), exercise_group_id.as_str(), update_data).await {
+        Ok(exercise_group) => ReturnData::ok(exercise_group),
+        Err(db_err) => db_err.into(),
+    }
+}
 
 async fn delete_exercise_group(State(app_state): State<Arc<AppState>>, headers: HeaderMap, Path(exercise_group_id): Path<String>) -> ReturnData<()> {
     let (pool, user) = match read_auth_header(&app_state, &headers).await {
@@ -221,23 +219,21 @@ async fn get_workout(State(app_state): State<Arc<AppState>>, headers: HeaderMap,
     }
 }
 
-// async fn update_workout(
-//     State(app_state): State<Arc<AppState>>,
-//     headers: HeaderMap,
-//     Path(workout_id): Path<String>,
-//     Json(update_data): Json<UpdateExerciseSchema>,
-// ) -> ReturnData<Workout> {
-//     let pool = &app_state.db;
-//     let user = match get_user_from_auth_header(pool, &headers, &app_state.config.app_secret).await {
-//         Ok(user) => user,
-//         Err(e) => return e.into(),
-//     };
-//     let update_doc = todo!();
-//     match db_update_exercise_by_id(pool, user.get_id().as_str(), exercise_id.as_str(), update_doc).await {
-//         Ok(exercise) => ReturnData::ok(exercise),
-//         Err(db_err) => db_err.into(),
-//     }
-// }
+async fn update_workout(
+    State(app_state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(workout_id): Path<String>,
+    Json(update_data): Json<UpdateWorkoutSchema>,
+) -> ReturnData<Workout> {
+    let (pool, user) = match read_auth_header(&app_state, &headers).await {
+        Ok(res) => res,
+        Err(e) => return e.into(),
+    };
+    match db_update_workout_by_id(pool, user.get_id().as_str(), workout_id.as_str(), update_data).await {
+        Ok(workout) => ReturnData::ok(workout),
+        Err(db_err) => db_err.into(),
+    }
+}
 
 async fn delete_workout(State(app_state): State<Arc<AppState>>, headers: HeaderMap, Path(workout_id): Path<String>) -> ReturnData<()> {
     let (pool, user) = match read_auth_header(&app_state, &headers).await {
