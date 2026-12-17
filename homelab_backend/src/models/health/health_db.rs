@@ -1,5 +1,4 @@
-use mongodb::bson;
-use mongodb::bson::{Bson, doc};
+use mongodb::bson::{Bson, doc, to_document};
 
 use crate::{
     db::{MongoModel, PatDatabase, str_to_object_id},
@@ -103,7 +102,7 @@ pub async fn db_update_exercise_by_id(
         "user_id": user_id,
     };
 
-    let update_doc = match bson::to_document(&update_data) {
+    let update_doc = match to_document(&update_data) {
         Ok(res) => res,
         Err(_) => return Err(DbError::UnhandledException("Failed to process update request data".to_string())),
     };
@@ -181,7 +180,7 @@ pub async fn db_update_exercise_group_by_id(
         "user_id": user_id,
     };
 
-    let update_doc = match bson::to_document(&update_data) {
+    let update_doc = match to_document(&update_data) {
         Ok(res) => res,
         Err(_) => return Err(DbError::UnhandledException("Failed to process update request data".to_string())),
     };
@@ -250,7 +249,7 @@ pub async fn db_update_workout_by_id(
         "user_id": user_id,
     };
 
-    let update_doc = match bson::to_document(&update_data) {
+    let update_doc = match to_document(&update_data) {
         Ok(res) => res,
         Err(_) => return Err(DbError::UnhandledException("Failed to process update request data".to_string())),
     };
