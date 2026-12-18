@@ -4,7 +4,7 @@ mod reminder_testing {
     use serde_json::json;
 
     use crate::{
-        models::reminder::{Priority, Reminder, validation::UpdateReminderSchema},
+        models::reminder::Priority,
         testing::{TestHelper, TestUser},
     };
 
@@ -103,14 +103,9 @@ mod reminder_testing {
         assert_eq!(list_filter_to_unused_category.len(), 0);
 
         // Try to update a reminder with no data, which should fail
-        let bad_update_data = UpdateReminderSchema {
-            name: None,
-            description: None,
-            categories: None,
-            priority: None,
-        };
+        let bad_update_data = json!({});
         match helper
-            .update_reminder_helper(user.get_token(), reminders[0].id.clone(), bad_update_data)
+            .update_reminder_helper(user.get_token(), reminders[0].id.as_str(), bad_update_data)
             .await
         {
             Ok(_) => panic!("Updating a category with no update data should fail."),
@@ -122,54 +117,35 @@ mod reminder_testing {
         };
 
         // Update a reminder
-        let update_data = UpdateReminderSchema {
-            name: None,
-            description: Some("This is a new description".to_owned()),
-            categories: None,
-            priority: None,
-        };
+        let update_data = json!({"description": "This is a new description"});
         let update_reminder_res = helper
-            .update_reminder_helper(user.get_token(), reminders[0].id.clone(), update_data)
+            .update_reminder_helper(user.get_token(), reminders[0].id.as_str(), update_data)
             .await
             .expect("Failed to update a reminder");
         assert_eq!(update_reminder_res.name.as_str(), reminder_name);
         assert_eq!(update_reminder_res.description.as_str(), "This is a new description");
 
         // Update a reminder while changing both the name and categories fields
-        let multiple_updates = UpdateReminderSchema {
-            name: Some("new name".to_owned()),
-            description: None,
-            categories: Some(vec![created_category.id.clone()]),
-            priority: None,
-        };
+        let multiple_updates = json!({"name": "new name", "categories": vec![created_category.id.as_str()]});
         let second_update = helper
-            .update_reminder_helper(user.get_token(), reminders[0].id.clone(), multiple_updates)
+            .update_reminder_helper(user.get_token(), reminders[0].id.as_str(), multiple_updates)
             .await
             .expect("Failed to update a reminder");
         assert_eq!(second_update.categories, vec![created_category.id.clone()]);
         assert_eq!(second_update.name.as_str(), "new name");
 
         // Update the priority
-        let priority_update = UpdateReminderSchema {
-            name: None,
-            description: None,
-            categories: None,
-            priority: Some(Priority::VeryHigh),
-        };
+        let priority_update = json!({"priority": Priority::VeryHigh});
         let update_priority = helper
-            .update_reminder_helper(user.get_token(), reminders[0].id.clone(), priority_update)
+            .update_reminder_helper(user.get_token(), reminders[0].id.as_str(), priority_update)
             .await
             .expect("Failed to update a reminders priority");
         assert_eq!(update_priority.priority, Priority::VeryHigh);
 
         // Try to update a reminder with invalid data
-        // TODO: update_reminder_helper above should take a Value so I can just give it whatever data i want, and then
-        //       I should use that here rather than a raw put_request
-        let reminder_id = reminders[0].id.clone();
-        let update_path = format!("/reminders/{reminder_id}");
         let bad_update_data = json!({"bad_field": 5});
         match helper
-            .put_request::<serde_json::Value, Reminder>(update_path.as_str(), bad_update_data, user.get_token())
+            .update_reminder_helper(user.get_token(), reminders[0].id.as_str(), bad_update_data)
             .await
         {
             Ok(_) => panic!("Updating a reminder with invalid data should fail."),
@@ -178,7 +154,7 @@ mod reminder_testing {
                 StatusCode::BAD_REQUEST,
                 "Trying to update a reminder with invalid body data should 400"
             ),
-        };
+        }
 
         // Delete a reminder
         helper

@@ -1,7 +1,7 @@
-use crate::models::reminder::{Category, Priority, Reminder, validation::UpdateReminderSchema};
+use crate::models::reminder::{Category, Priority, Reminder};
 use crate::testing::TestHelper;
 use axum::http::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 
 impl TestHelper {
     pub async fn create_category(&self, token: &str, slug: &str, name: &str) -> Result<Category, (StatusCode, String)> {
@@ -42,14 +42,8 @@ impl TestHelper {
         self.get_request(built_uri.as_str(), token).await
     }
 
-    pub async fn update_reminder_helper(
-        &self,
-        token: &str,
-        reminder_id: String,
-        reminder_updates: UpdateReminderSchema,
-    ) -> Result<Reminder, (StatusCode, String)> {
+    pub async fn update_reminder_helper(&self, token: &str, reminder_id: &str, data: Value) -> Result<Reminder, (StatusCode, String)> {
         let path = format!("/reminders/{reminder_id}");
-        let data = json!(reminder_updates);
         self.put_request(path.as_str(), data, token).await
     }
 

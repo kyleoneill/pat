@@ -1,8 +1,9 @@
 #[cfg(test)]
 mod user_testing {
     use axum::http::StatusCode;
+    use serde_json::json;
 
-    use crate::{models::user::validation::UpdateUserSchema, testing::TestHelper};
+    use crate::testing::TestHelper;
 
     #[tokio::test]
     async fn user_crud() {
@@ -46,10 +47,7 @@ mod user_testing {
             let user_two_token = helper.create_user(user_two_username, user_two_password).await.unwrap();
 
             // Try to update the username to one already in use
-            let bad_update_data = UpdateUserSchema {
-                username: Some(username.to_owned()),
-                password: None,
-            };
+            let bad_update_data = json!({"username": username});
             match helper.update_user(user_two_token.as_str(), bad_update_data).await {
                 Ok(_) => panic!("Updating a username to one already in use should fail"),
                 Err((status_code, _msg)) => assert_eq!(
@@ -60,10 +58,7 @@ mod user_testing {
             }
 
             // Update the username and password
-            let update_data = UpdateUserSchema {
-                username: Some(new_username.to_owned()),
-                password: Some(new_password.to_owned()),
-            };
+            let update_data = json!({"username": new_username, "password": new_password});
             let updated_user = helper
                 .update_user(user_two_token.as_str(), update_data)
                 .await

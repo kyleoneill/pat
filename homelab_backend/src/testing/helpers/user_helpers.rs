@@ -1,10 +1,7 @@
 use axum::http::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::{
-    models::user::{ReturnUser, validation::UpdateUserSchema},
-    testing::TestHelper,
-};
+use crate::{models::user::ReturnUser, testing::TestHelper};
 
 impl TestHelper {
     pub async fn create_user(&self, username: &str, password: &str) -> Result<String, (StatusCode, String)> {
@@ -17,7 +14,7 @@ impl TestHelper {
         self.post_request("/users/auth", data, None).await
     }
 
-    pub async fn update_user(&self, token: &str, update_data: UpdateUserSchema) -> Result<ReturnUser, (StatusCode, String)> {
+    pub async fn update_user(&self, token: &str, update_data: Value) -> Result<ReturnUser, (StatusCode, String)> {
         self.put_request("/users/me", update_data, token).await
     }
 
