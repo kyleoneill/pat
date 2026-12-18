@@ -25,25 +25,6 @@ where
     }
 }
 
-impl From<AuthLevel> for Bson {
-    fn from(value: AuthLevel) -> Self {
-        match value {
-            AuthLevel::User => Bson::Int64(0),
-            AuthLevel::Admin => Bson::Int64(1),
-        }
-    }
-}
-
-// TODO: DB impls should be in the db file
-impl From<Bson> for AuthLevel {
-    fn from(value: Bson) -> Self {
-        match value {
-            Bson::Int64(int) => AuthLevel::from(int),
-            _ => panic!("Tried to deserialize an AuthLevel that was stored as a non-int"),
-        }
-    }
-}
-
 impl From<i64> for AuthLevel {
     fn from(value: i64) -> Self {
         match value {

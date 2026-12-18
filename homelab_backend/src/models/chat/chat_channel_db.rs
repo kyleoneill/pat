@@ -1,3 +1,4 @@
+use crate::models::chat::chat_channel::ChannelType;
 use crate::{
     db::{MongoModel, PatDatabase, str_to_object_id},
     error_handler::DbError,
@@ -22,6 +23,25 @@ impl MongoModel for ChatChannel {
     }
     fn get_id(&self) -> &str {
         self.id.as_str()
+    }
+}
+
+impl From<ChannelType> for Bson {
+    fn from(value: ChannelType) -> Self {
+        match value {
+            ChannelType::DirectMessage => Bson::Int64(0),
+            ChannelType::Group => Bson::Int64(1),
+            ChannelType::Server => Bson::Int64(2),
+        }
+    }
+}
+
+impl From<Bson> for ChannelType {
+    fn from(value: Bson) -> Self {
+        match value {
+            Bson::Int64(int) => ChannelType::from(int),
+            _ => panic!("Tried to deserialize a ChannelType that was stored as a non-int"),
+        }
     }
 }
 
@@ -53,12 +73,12 @@ pub async fn get_chat_channel_by_id(db_handle: &PatDatabase, id: &str) -> Result
     db_handle.find_one(filter_doc).await
 }
 
-pub async fn update_chat_channel_by_id(db_handle: &PatDatabase, filter_doc: Document, update_doc: Document) -> Result<ChatChannel, DbError> {
-    db_handle.find_and_update_one(filter_doc, update_doc).await
-}
-
 pub async fn list_chat_channels(db_handle: &PatDatabase, filter_doc: Document) -> Result<Vec<ChatChannel>, DbError> {
     db_handle.find(filter_doc).await
+}
+
+pub async fn update_chat_channel_by_id(db_handle: &PatDatabase, filter_doc: Document, update_doc: Document) -> Result<ChatChannel, DbError> {
+    db_handle.find_and_update_one(filter_doc, update_doc).await
 }
 
 // Might want to re-name this function as it converts one type to another and might change
