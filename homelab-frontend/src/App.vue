@@ -69,7 +69,7 @@
   margin-bottom: 1rem;
 }
 
-.router-button {
+.button {
   background: var(--vt-c-text-light-1);
   padding: 5px;
   text-align: center;

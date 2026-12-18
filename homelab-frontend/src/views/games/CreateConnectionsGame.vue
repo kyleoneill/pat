@@ -35,7 +35,7 @@
 
 <template>
   <div class="section-header">
-    <RouterLink class="router-button" to="/games/connections">Back</RouterLink>
+    <RouterLink class="button" to="/games/connections">Back</RouterLink>
   </div>
   <div>
     <!-- TODO: This is pretty ugly :) Should make it look nicer -->

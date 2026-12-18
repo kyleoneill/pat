@@ -31,7 +31,7 @@
 
 <template>
   <div class="section-header">
-    <RouterLink class="router-button" to="/games/connections/new">Create Connections</RouterLink>
+    <RouterLink class="button" to="/games/connections/new">Create Connections</RouterLink>
   </div>
   <div>
     <h2>Connection Games</h2>

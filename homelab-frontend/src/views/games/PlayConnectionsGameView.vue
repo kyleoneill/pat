@@ -127,7 +127,7 @@
 
 <template>
   <div class="section-header">
-    <RouterLink class="router-button" to="/games/connections">Back</RouterLink>
+    <RouterLink class="button" to="/games/connections">Back</RouterLink>
   </div>
   <div v-if="currentGame !== undefined">
     <h2>{{currentGame.puzzle_name}}</h2>
