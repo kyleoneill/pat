@@ -10,6 +10,7 @@ import { RouterLink } from 'vue-router'
         <li><RouterLink to="/reminders">Reminders</RouterLink></li>
         <li><RouterLink to="/games/connections">Connections</RouterLink></li>
         <li><RouterLink to="/chat">Chat</RouterLink></li>
+        <li><RouterLink to="/health">Health</RouterLink></li>
         <hr />
         <li><RouterLink to="/my_account">My Account</RouterLink></li>
         <hr />

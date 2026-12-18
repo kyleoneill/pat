@@ -9,9 +9,9 @@ use crate::{
         },
         user::{ReturnUser, user_db::db_get_user_by_id},
     },
+    util::current_unix_time,
 };
 use mongodb::bson::{Bson, Document, doc};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 impl MongoModel for ChatChannel {
     fn collection_name() -> &'static str {
@@ -26,7 +26,7 @@ impl MongoModel for ChatChannel {
 }
 
 pub async fn insert_chat_channel(db_handle: &PatDatabase, data: &CreateChannelSchema, user_id: String) -> Result<ChatChannel, DbError> {
-    let date_time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64;
+    let date_time = current_unix_time();
     let doc = doc! {
         "slug": data.slug.clone(),
         "channel_type": data.channel_type,

@@ -3,9 +3,9 @@ use crate::{
     db::{MongoModel, PatDatabase},
     error_handler::DbError,
     models::name_to_slug,
+    util::current_unix_time,
 };
 use mongodb::bson::doc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 impl MongoModel for ConnectionGame {
     fn collection_name() -> &'static str {
@@ -21,7 +21,7 @@ impl MongoModel for ConnectionGame {
 
 pub async fn insert_connections_game(db_handle: &PatDatabase, data: &CreateConnectionGameSchema, user_id: String) -> Result<ConnectionGame, DbError> {
     let slug = name_to_slug(data.puzzle_name.as_str());
-    let date_time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64;
+    let date_time = current_unix_time();
 
     let doc = doc! {
         "connection_categories": [

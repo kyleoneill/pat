@@ -3,6 +3,7 @@ use serde::{Deserialize, Deserializer};
 
 pub mod chat;
 pub mod games;
+pub mod health;
 pub mod log;
 pub mod reminder;
 pub mod user;

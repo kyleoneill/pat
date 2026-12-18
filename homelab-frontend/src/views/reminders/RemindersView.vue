@@ -90,8 +90,8 @@ loading.value = false;
 <template>
   <div class="reminders">
     <div class="section-header">
-      <RouterLink class="router-button" to="/reminders/new">Create Reminder</RouterLink>
-      <RouterLink class="router-button" to="/reminders/category/new">Create Category</RouterLink>
+      <RouterLink class="button" to="/reminders/new">Create Reminder</RouterLink>
+      <RouterLink class="button" to="/reminders/category/new">Create Category</RouterLink>
     </div>
     <div>
       <h1>Reminders</h1>

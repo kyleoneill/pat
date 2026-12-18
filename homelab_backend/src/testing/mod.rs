@@ -2,6 +2,7 @@
 
 mod chat_testing;
 mod games_testing;
+mod health_testing;
 mod helpers;
 mod log_testing;
 mod reminder_testing;

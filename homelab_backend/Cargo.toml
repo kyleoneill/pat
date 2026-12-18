@@ -14,7 +14,6 @@ tokio = { version = "1.52.3", features = ["full", "test-util"] }
 tower = "0.5.3"
 tower-http = { version = "0.6.11", features = ["full", "util"] }
 tracing-subscriber = "0.3.23"
-dotenv = "0.15.0"
 dotenv_codegen = "0.15.0"
 rand = "0.10"
 sha2 = "0.11.0"

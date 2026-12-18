@@ -46,6 +46,7 @@ impl From<ChannelType> for Bson {
     }
 }
 
+// TODO: DB impls should be in the db file
 impl From<Bson> for ChannelType {
     fn from(value: Bson) -> Self {
         match value {

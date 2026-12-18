@@ -11,7 +11,7 @@
 <template>
   <div class="listed-game">
     <div>{{connectionGame.puzzle_name}}</div>
-    <RouterLink class="router-button" :to="{ name: 'play-connection-game', params: { gameSlug: connectionGame.slug } }">Play Game</RouterLink>
+    <RouterLink class="button" :to="{ name: 'play-connection-game', params: { gameSlug: connectionGame.slug } }">Play Game</RouterLink>
   </div>
 </template>
 
