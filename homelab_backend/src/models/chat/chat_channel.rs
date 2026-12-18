@@ -1,6 +1,6 @@
 use super::super::deserialize_id;
 use crate::models::user::ReturnUser;
-use mongodb::bson::{Bson, doc};
+use mongodb::bson::Bson;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Serialize, PartialEq, Clone, Debug)]
@@ -32,26 +32,6 @@ impl From<String> for ChannelType {
             "Group" => ChannelType::Group,
             "Server" => ChannelType::Server,
             _ => panic!("Tried to convert an invalid string to a ChannelType"),
-        }
-    }
-}
-
-impl From<ChannelType> for Bson {
-    fn from(value: ChannelType) -> Self {
-        match value {
-            ChannelType::DirectMessage => Bson::Int64(0),
-            ChannelType::Group => Bson::Int64(1),
-            ChannelType::Server => Bson::Int64(2),
-        }
-    }
-}
-
-// TODO: DB impls should be in the db file
-impl From<Bson> for ChannelType {
-    fn from(value: Bson) -> Self {
-        match value {
-            Bson::Int64(int) => ChannelType::from(int),
-            _ => panic!("Tried to deserialize a ChannelType that was stored as a non-int"),
         }
     }
 }

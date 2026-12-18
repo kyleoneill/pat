@@ -8,7 +8,8 @@ mod log_testing;
 mod reminder_testing;
 mod user_testing;
 
-use crate::{app::generate_app, db::db_setup, tasks::task_manager::TaskManager};
+use crate::{app::generate_app, db::db_setup, models::user::ReturnUser, tasks::task_manager::TaskManager};
+
 use axum::body::Body;
 use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
@@ -68,6 +69,42 @@ impl TestHelper {
             let collection: Collection<Document> = self.database.collection(collection_name.as_str());
             // An empty filter doc will grab all documents in the collection
             let _res = collection.delete_many(doc! {}).await;
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct TestUser {
+    pub token: String,
+    pub username: String,
+    pub password: String,
+    pub user_id: String,
+}
+
+impl TestUser {
+    pub async fn new(test_helper: &TestHelper, username: Option<&str>, password: Option<&str>) -> Self {
+        let actual_username = username.unwrap_or("default_username");
+        let actual_password = password.unwrap_or("default_password");
+        let token = test_helper.create_user(actual_username, actual_password).await.unwrap();
+        let user = test_helper.get_user_me(token.as_str()).await.unwrap();
+        Self {
+            token,
+            username: user.username,
+            password: actual_password.to_string(),
+            user_id: user.id,
+        }
+    }
+
+    pub fn get_token(&self) -> &str {
+        self.token.as_str()
+    }
+}
+
+impl From<TestUser> for ReturnUser {
+    fn from(value: TestUser) -> Self {
+        Self {
+            id: value.user_id,
+            username: value.username,
         }
     }
 }

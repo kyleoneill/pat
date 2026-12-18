@@ -1,14 +1,18 @@
 mod chat_websocket;
 
-use super::{get_user_from_auth_header, get_user_from_token};
-use crate::api::return_data::ReturnData;
-use crate::app::AppState;
-use crate::error_handler::DbError;
-use crate::models::chat::{
-    chat_channel::ReturnChannel,
-    chat_channel_db::{get_chat_channel_by_id, hydrate_chat_channel_subscribers, insert_chat_channel, list_chat_channels, update_chat_channel_by_id},
-    validation::CreateChannelSchema,
+use crate::{
+    api::{get_user_from_auth_header, get_user_from_token, return_data::ReturnData},
+    app::AppState,
+    db::str_to_object_id,
+    models::chat::{
+        chat_channel::ReturnChannel,
+        chat_channel_db::{
+            get_chat_channel_by_id, hydrate_chat_channel_subscribers, insert_chat_channel, list_chat_channels, update_chat_channel_by_id,
+        },
+        validation::CreateChannelSchema,
+    },
 };
+
 use axum::{
     Json, Router,
     body::Body,
@@ -17,7 +21,7 @@ use axum::{
     response::IntoResponse,
     routing::{get, post, put},
 };
-use mongodb::bson::{Bson, Document, doc, oid::ObjectId};
+use mongodb::bson::{Bson, Document, doc};
 use serde::{Deserialize, Serialize};
 use std::{net::SocketAddr, sync::Arc};
 
@@ -64,9 +68,9 @@ async fn channel_subscribe(
     };
     let user_id = user.get_id();
 
-    let channel_id: ObjectId = match channel_data.channel_id.parse() {
-        Ok(bson_id) => bson_id,
-        Err(_) => return DbError::BadId.into(),
+    let channel_id = match str_to_object_id(channel_data.channel_id.as_str()) {
+        Ok(id) => id,
+        Err(e) => return e.into(),
     };
 
     // subscribers filter verifies that the user is not already subscribed to this channel
@@ -102,9 +106,9 @@ async fn channel_unsubscribe(
     };
     let user_id = user.get_id();
 
-    let channel_id: ObjectId = match channel_data.channel_id.parse() {
-        Ok(bson_id) => bson_id,
-        Err(_) => return DbError::BadId.into(),
+    let channel_id = match str_to_object_id(channel_data.channel_id.as_str()) {
+        Ok(id) => id,
+        Err(e) => return e.into(),
     };
 
     // TODO: Should probably return a more meaningful error here than a 404 if a user tries to

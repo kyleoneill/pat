@@ -67,7 +67,7 @@ async fn delete_category(State(app_state): State<Arc<AppState>>, headers: Header
         Ok(user) => user,
         Err(e) => return e.into(),
     };
-    match delete_category_by_id(pool, category_id, user.get_id()).await {
+    match delete_category_by_id(pool, category_id.as_str(), user.get_id()).await {
         Ok(_) => ReturnData::ok(()),
         Err(e) => e.into(),
     }
@@ -125,7 +125,7 @@ async fn update_reminder(
         Ok(user) => user,
         Err(e) => return e.into(),
     };
-    match db_update_reminder(pool, reminder_id, update_data).await {
+    match db_update_reminder(pool, reminder_id.as_str(), update_data).await {
         Ok(reminder) => ReturnData::ok(reminder),
         Err(e) => e.into(),
     }
@@ -137,7 +137,7 @@ async fn delete_reminder(State(app_state): State<Arc<AppState>>, headers: Header
         Ok(user) => user,
         Err(e) => return e.into(),
     };
-    match db_delete_reminder(pool, reminder_id, user.get_id()).await {
+    match db_delete_reminder(pool, reminder_id.as_str(), user.get_id()).await {
         Ok(_) => ReturnData::ok(()),
         Err(db_err) => db_err.into(),
     }

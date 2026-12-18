@@ -1,11 +1,11 @@
 use futures::StreamExt;
 use mongodb::{
     Collection, bson,
-    bson::{Bson, doc, oid::ObjectId},
+    bson::{Bson, doc},
 };
 
 use crate::{
-    db::{MongoModel, PatDatabase},
+    db::{MongoModel, PatDatabase, str_to_object_id},
     error_handler::DbError,
     models::reminder::{
         Category, Reminder,
@@ -58,26 +58,23 @@ pub async fn get_categories_for_user(db_handle: &PatDatabase, user_id: String) -
 //     db_handle.find_one(doc).await
 // }
 
-pub async fn delete_category_by_id(db_handle: &PatDatabase, category_id: String, user_id: String) -> Result<(), DbError> {
+pub async fn delete_category_by_id(db_handle: &PatDatabase, category_id: &str, user_id: String) -> Result<(), DbError> {
     // Verify that the category being deleted is not in use by a reminder
     let reminder_collection: Collection<Reminder> = db_handle.get_collection();
-    let doc = doc! { "categories": category_id.clone() };
+    let doc = doc! { "categories": category_id };
 
     // Could also use .count() here and check if the result is greater than 1, but getting a cursor
     // and only checking one record might be more efficient
     match reminder_collection.find(doc).await {
         Ok(mut cursor) => {
             if cursor.next().await.is_some() {
-                return Err(DbError::RelationshipViolation(Category::model_name(), category_id.clone()));
+                return Err(DbError::RelationshipViolation(Category::model_name(), category_id.to_string()));
             }
         }
         Err(e) => return Err(e.into()),
     }
 
-    let bson_id: ObjectId = match category_id.parse() {
-        Ok(bson_id) => bson_id,
-        Err(_) => return Err(DbError::BadId),
-    };
+    let bson_id = str_to_object_id(category_id)?;
     let doc = doc! { "_id": Bson::ObjectId(bson_id), "user_id": user_id };
     db_handle.delete_one::<Category>(doc).await
 }
@@ -114,27 +111,21 @@ pub async fn get_reminders_for_user(
     db_handle.find(doc).await
 }
 
-pub async fn db_update_reminder(db_handle: &PatDatabase, reminder_id: String, updates: UpdateReminderSchema) -> Result<Reminder, DbError> {
+pub async fn db_update_reminder(db_handle: &PatDatabase, reminder_id: &str, updates: UpdateReminderSchema) -> Result<Reminder, DbError> {
     let doc = match bson::to_document(&updates) {
         Ok(res) => res,
         Err(_) => return Err(DbError::UnhandledException("Failed to process update request data".to_string())),
     };
 
-    let bson_id: ObjectId = match reminder_id.parse() {
-        Ok(bson_id) => bson_id,
-        Err(_) => return Err(DbError::BadId),
-    };
+    let bson_id = str_to_object_id(reminder_id)?;
     let filter_doc = doc! { "_id": Bson::ObjectId(bson_id) };
 
     db_handle.find_and_update_one(filter_doc, doc).await
 }
 
-pub async fn db_delete_reminder(db_handle: &PatDatabase, reminder_id: String, user_id: String) -> Result<(), DbError> {
-    let reminder_bson_id: ObjectId = match reminder_id.parse() {
-        Ok(bson_id) => bson_id,
-        Err(_) => return Err(DbError::BadId),
-    };
-    let doc = doc! {"_id": Bson::ObjectId(reminder_bson_id), "user_id": Bson::String(user_id)};
+pub async fn db_delete_reminder(db_handle: &PatDatabase, reminder_id: &str, user_id: String) -> Result<(), DbError> {
+    let bson_id = str_to_object_id(reminder_id)?;
+    let doc = doc! {"_id": Bson::ObjectId(bson_id), "user_id": Bson::String(user_id)};
 
     db_handle.delete_one::<Reminder>(doc).await
 }

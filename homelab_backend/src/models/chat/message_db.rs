@@ -1,9 +1,11 @@
-use super::message::ChatMessage;
-use super::validation::{CreateMessageSchema, EditMessageSchema};
 use crate::{
     db::{MongoModel, PatDatabase, str_to_object_id},
     error_handler::DbError,
-    models::chat::chat_channel::ChatChannel,
+    models::chat::{
+        chat_channel::ChatChannel,
+        message::ChatMessage,
+        validation::{CreateMessageSchema, EditMessageSchema},
+    },
 };
 use futures::StreamExt;
 use mongodb::{
@@ -38,7 +40,10 @@ pub async fn insert_chat_message(db_handle: &PatDatabase, data: CreateMessageSch
             // Mongo docs say that the closure cannot consume owned values due to being called repeatedly, even if the callback owns the values
             let cloned_data = data.clone();
 
-            let channel_id = str_to_object_id(cloned_data.channel_id.as_str())?;
+            let channel_id = match str_to_object_id(cloned_data.channel_id.as_str()) {
+                Ok(id) => id,
+                Err(_e) => return Err(MongoError::custom("Failed to convert channel ID into BSON ID")),
+            };
             let filter_doc = doc! {"_id": Bson::ObjectId(channel_id)};
             let channel = match channel_collection.find_one(filter_doc).session(&mut *session).await? {
                 Some(channel) => channel,
@@ -73,19 +78,6 @@ pub async fn get_chat_message(db_handle: &PatDatabase, message_id: &str) -> Resu
     let as_object_id = str_to_object_id(message_id)?;
     let filter_doc = doc! {"_id": Bson::ObjectId(as_object_id)};
     db_handle.find_one(filter_doc).await
-}
-
-pub async fn update_chat_message(db_handle: &PatDatabase, edit_msg_data: EditMessageSchema) -> Result<ChatMessage, DbError> {
-    let as_object_id = str_to_object_id(edit_msg_data.message_id.as_str())?;
-    let filter_doc = doc! {"_id": Bson::ObjectId(as_object_id)};
-    let mut update_doc = match bson::to_document(&edit_msg_data) {
-        Ok(res) => res,
-        Err(_) => return Err(DbError::UnhandledException("Failed to serialize update request data".to_string())),
-    };
-    // Remove the message_id from the edit packet. We cannot use serde(skip_serializing) for the field
-    // since it is serialized in tests
-    update_doc.remove("message_id");
-    db_handle.find_and_update_one(filter_doc, update_doc).await
 }
 
 /// Get message_count messages starting from the passed in atomic_id going backwards. If no message
@@ -130,4 +122,17 @@ pub async fn get_chat_message_span(
         }
         Err(e) => Err(e.into()),
     }
+}
+
+pub async fn update_chat_message(db_handle: &PatDatabase, edit_msg_data: EditMessageSchema) -> Result<ChatMessage, DbError> {
+    let as_object_id = str_to_object_id(edit_msg_data.message_id.as_str())?;
+    let filter_doc = doc! {"_id": Bson::ObjectId(as_object_id)};
+    let mut update_doc = match bson::to_document(&edit_msg_data) {
+        Ok(res) => res,
+        Err(_) => return Err(DbError::UnhandledException("Failed to serialize update request data".to_string())),
+    };
+    // Remove the message_id from the edit packet. We cannot use serde(skip_serializing) for the field
+    // since it is serialized in tests
+    update_doc.remove("message_id");
+    db_handle.find_and_update_one(filter_doc, update_doc).await
 }

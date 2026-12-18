@@ -4,17 +4,16 @@ use futures::TryStreamExt;
 use mongodb::{
     Collection, Database,
     bson::{Bson, Document, doc, oid::ObjectId},
-    error::Error,
     options::FindOneAndUpdateOptions,
 };
 use serde::de::DeserializeOwned;
 
 pub mod db_setup;
 
-pub fn str_to_object_id(object_str: &str) -> Result<ObjectId, Error> {
+pub fn str_to_object_id(object_str: &str) -> Result<ObjectId, DbError> {
     match ObjectId::parse_str(object_str) {
         Ok(object_id) => Ok(object_id),
-        Err(_) => Err(Error::custom("Failed to construct ObjectId".to_string())),
+        Err(_) => Err(DbError::BadId),
     }
 }
 
