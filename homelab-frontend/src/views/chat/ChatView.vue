@@ -1,296 +1,342 @@
 <script setup lang="ts">
-  import { onMounted, type Ref } from 'vue';
-  import type { ChatChannel } from '@/models/chat_interfaces';
-  import { WebsocketRequestType, type WebSocketRequest } from '@/models/chat_interfaces';
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { isAxiosError } from 'axios'
+import { createChatChannel, listChatChannels } from '@/api/chat_api'
+import ChatMessage from '@/components/chat/ChatMessage.vue'
+import CreateChannelForm from '@/components/chat/CreateChannelForm.vue'
+import ManageChannels from '@/components/chat/ManageChannels.vue'
+import MessageInput from '@/components/chat/MessageInput.vue'
+import type { ChatChannel, CreateChatChannelData } from '@/models/chat_interfaces'
+import { globalState } from '@/stores/store'
+import { useChatMessages } from './useChatMessages'
 
-  import { nextTick, ref, useTemplateRef, watch } from 'vue';
-  import { globalState } from '@/stores/store';
-  import { connectChat, listChatChannels, getChatChannel } from '@/api/chat_api';
-  import useToasterStore from '@/stores/useToasterStore';
-  import ChatMessage from '@/components/chat/ChatMessage.vue';
-  import MessageInput from '@/components/chat/MessageInput.vue';
-  import Timestamp from '@/components/shared/timestamp.vue';
+const OLDER_MESSAGES_THRESHOLD = 120
 
-  const DEFAULT_MESSAGES_TO_LOAD: number = 50;
+const channels = ref<ChatChannel[]>([])
+const channelId = ref<string | null>(null)
+const listing = ref(false)
+const listError = ref('')
+const creating = ref(false)
+const managing = ref(false)
+const saving = ref(false)
+const createError = ref('')
+const timeline = ref<HTMLDivElement | null>(null)
+let lastScrollTop = 0
+const selectedChannel = computed(() =>
+  channels.value.find((channel) => channel._id === channelId.value)
+)
+const authorNames = computed(
+  () => new Map(selectedChannel.value?.subscribers.map(({ id, username }) => [id, username]))
+)
+const {
+  connection,
+  messages,
+  draft,
+  historyError,
+  sendError,
+  hasHistory,
+  hasOlder,
+  canSend,
+  sending,
+  reconnect,
+  loadHistory,
+  sendMessage,
+  forgetChannel,
+  resumeChannel
+} = useChatMessages(channelId, globalState.token)
 
-  const toasterStore = useToasterStore();
-
-  const loading = ref(false);
-
-  const chatChannels: Ref<Array<ChatChannel>> = ref([]);
-  const selectedChannel: Ref<ChatChannel | null> = ref(null);
-  const selectedChannelName: Ref<string> = ref("");
-  let selectedChannelUserMap: Map<String, String> = new Map();
-
-  // let observer = null;
-  // const detectTopOfScrollArea = useTemplateRef('scrollable-area-top');
-  const scrollableArea = useTemplateRef('scrollable-area');
-
-  function scrollToBottom() {
-    if (scrollableArea.value) {
-      // This is in a nextTick because some callers change the DOM and we need to wait for a re-render before moving the scroll position
-      nextTick(() => {
-        if (scrollableArea.value !== null) {
-          scrollableArea.value.lastElementChild?.scrollIntoView();
-        }
-
-        // TODO: This isn't really working for a number of reasons. It fires when the area is initially loaded, and it sends multiple requests to the server (as the event fires repeatedly)
-        //       causing the server to process the same request multiple times. This increases load for no reason and causes the client to get duplicate messages
-        // if (detectTopOfScrollArea.value !== null) {
-        //   observer = new IntersectionObserver(loadMessagesFromScroll, {
-        //     threshold: 1.0,
-        //   });
-        //   observer.observe(detectTopOfScrollArea.value)
-        // }
-      })
+const rows = computed(() =>
+  messages.value.map((message, index, list) => {
+    const previous = list[index - 1]
+    const sent = globalState.currentUser?.id === message.author_id
+    return {
+      message,
+      sent,
+      authorName:
+        authorNames.value.get(message.author_id) ??
+        (sent ? globalState.currentUser?.username : undefined) ??
+        'Unknown user',
+      showHeader:
+        !previous ||
+        previous.author_id !== message.author_id ||
+        message.created_at - previous.created_at > 5 * 60
     }
+  })
+)
+
+async function loadChannels() {
+  listing.value = true
+  listError.value = ''
+  try {
+    const { data } = await listChatChannels({ subscribed: true })
+    const byId = new Map(data.map((channel) => [channel._id, channel]))
+    // A channel may have been created while the list request was in flight.
+    for (const channel of channels.value) {
+      if (!byId.has(channel._id)) byId.set(channel._id, channel)
+    }
+    channels.value = [...byId.values()]
+    channelId.value ??= channels.value[0]?._id ?? null
+  } catch {
+    listError.value = 'Could not load your channels.'
+  } finally {
+    listing.value = false
   }
+}
 
-  function loadMessagesFromScroll() {
-    if (loading.value === false && selectedChannel.value !== null) {
-      loading.value = true;
-      
-      let messages = globalState.chatMessages.get(selectedChannel.value._id);
-      if (messages !== undefined && messages?.length > 0) {
-        let most_recent_message = messages[0];
-        if (most_recent_message.atomic_id > 1) {
-          // TODO: This should probably be a function
-          const requestChatState: WebSocketRequest = {
-            "type": WebsocketRequestType.GetChatState,
-            "data": {message_count: DEFAULT_MESSAGES_TO_LOAD, atomic_message_id: most_recent_message.atomic_id - 1, channel_id: selectedChannel.value._id}
-          };
-          globalState.websocketConnection?.send(JSON.stringify(requestChatState));
-        }
-      }
-
-      // This isn't really true, but not sure how else to set it at the "right moment"?
-      loading.value = false;
-    }
+async function createChannel(data: CreateChatChannelData) {
+  if (saving.value) return
+  saving.value = true
+  createError.value = ''
+  try {
+    const { data: channel } = await createChatChannel(data)
+    channels.value = [...channels.value.filter(({ _id }) => _id !== channel._id), channel]
+    channelId.value = channel._id
+    creating.value = false
+  } catch (error) {
+    createError.value = isAxiosError<{ msg?: string }>(error)
+      ? error.response?.data?.msg || 'Could not create the channel. Try again.'
+      : 'Could not create the channel. Try again.'
+  } finally {
+    saving.value = false
   }
+}
 
-  async function selectChatChannel(channelId: String) {
-    if (selectedChannel.value !== null && selectedChannel.value._id === channelId) {
-      return;
-    }
+function openCreateForm() {
+  createError.value = ''
+  creating.value = true
+}
 
-    // Load the selected channel so we can check its most recent message ID
-    await loadChatChannel(channelId);
-    // This shouldn't be null here unless the server does something unexpected
-    if (selectedChannel.value == null) {
-      return
-    }
-    let currentChannel: ChatChannel = selectedChannel.value;
+function addJoinedChannel(channel: ChatChannel) {
+  resumeChannel(channel._id)
+  channels.value = [...channels.value.filter(({ _id }) => _id !== channel._id), channel]
+  channelId.value ??= channel._id
+}
 
-    selectedChannelUserMap = new Map();
-    currentChannel.subscribers.forEach(subscriber => {
-      selectedChannelUserMap.set(subscriber.id, subscriber.username);
-    });
+function removeLeftChannel(id: string) {
+  forgetChannel(id)
+  channels.value = channels.value.filter(({ _id }) => _id !== id)
+  if (channelId.value === id) channelId.value = channels.value[0]?._id ?? null
+}
 
-    if (currentChannel.name === null) {
-      selectedChannelName.value = currentChannel.slug as string;
-    }
-    else {
-      selectedChannelName.value = currentChannel.name as string;
-    }
+function handleTimelineScroll(event: Event) {
+  const area = event.currentTarget as HTMLDivElement
+  if (area !== timeline.value) return
+  const top = Math.max(0, area.scrollTop)
+  const scrollingUp = top < lastScrollTop
+  lastScrollTop = top
 
-    // If we have a websocket connection, load messages for the newly selected channel
-    if (globalState.websocketConnection !== null) {
-      // Verify that we don't already have the data we are about to query for
-      if (globalState.chatMessages.has(currentChannel._id)) {
-        let most_recent_message = globalState.chatMessages.get(currentChannel._id)?.at(-1);
-        if (most_recent_message.atomic_id === currentChannel.most_recent_message_id) {
-          scrollToBottom();
-          return;
-        }
-      }
-
-      // TODO: Should update this packet to take a -1 or some other impossible ID as the message id to just get the
-      //       most recent message, in case the channels most recent id field is out of date
-      const requestChatState: WebSocketRequest = {
-        "type": WebsocketRequestType.GetChatState,
-        "data": {message_count: DEFAULT_MESSAGES_TO_LOAD, atomic_message_id: currentChannel.most_recent_message_id, channel_id: currentChannel._id}
-      };
-      globalState.websocketConnection?.send(JSON.stringify(requestChatState));
-      scrollToBottom();
-    }
+  if (
+    scrollingUp &&
+    top <= OLDER_MESSAGES_THRESHOLD &&
+    hasOlder.value &&
+    !historyError.value &&
+    canSend.value
+  ) {
+    loadHistory()
   }
+}
 
-  async function requestMessages() {
-    if (selectedChannel.value !== null) {
-      let messages = globalState.chatMessages.get(selectedChannel.value._id);
-      if (messages !== undefined && messages.length > 0) {
-        let most_recent_message = messages[0];
-        if (most_recent_message.atomic_id > 1) {
-          const requestChatState: WebSocketRequest = {
-            "type": WebsocketRequestType.GetChatState,
-            "data": {message_count: DEFAULT_MESSAGES_TO_LOAD, atomic_message_id: most_recent_message.atomic_id - 1, channel_id: selectedChannel.value._id}
-          };
-          globalState.websocketConnection?.send(JSON.stringify(requestChatState));
-        }
-      }
-    }
+watch([channelId, messages], async ([id, current], [previousId, previous]) => {
+  const area = timeline.value
+  const nearBottom = !area || area.scrollHeight - area.scrollTop - area.clientHeight < 48
+  const prepended =
+    id === previousId && previous[0] && current[0]?.atomic_id < previous[0].atomic_id
+  // Anchor to the message text because prepending can change its author header.
+  const anchor =
+    prepended && area
+      ? Array.from(area.querySelectorAll<HTMLElement>('[data-message-id]'))
+          .find((row) => row.offsetTop + row.offsetHeight > area.scrollTop)
+          ?.querySelector<HTMLElement>('.chat-contents')
+      : undefined
+  const anchorOffset = anchor?.offsetTop
+  await nextTick()
+  const updated = timeline.value
+  if (!updated || id !== channelId.value) return
+  if (anchor && anchorOffset !== undefined && updated.contains(anchor)) {
+    updated.scrollTop += anchor.offsetTop - anchorOffset
+  } else if (id !== previousId || nearBottom) {
+    updated.scrollTop = updated.scrollHeight
   }
+  // The resulting scroll event should not be treated as user scrolling.
+  lastScrollTop = Math.max(0, updated.scrollTop)
+})
 
-  async function loadChatChannel(channelId: String) {
-    loading.value = true;
-    try {
-      let response = await getChatChannel(channelId);
-      selectedChannel.value = response.data;
-    }
-    catch (error) {
-      toasterStore.responseError({error: error});
-    }
-    finally {
-      loading.value = false;
-    }
-  }
-
-  function getChatChannels() {
-    loading.value = true;
-    listChatChannels({subscribed: true}).then(response => {
-      chatChannels.value = response.data;
-    }).catch(error => {
-      toasterStore.responseError({error: error});
-    }).finally(() => {
-      loading.value = false;
-    })
-  }
-
-  function establishWebsocketConnection() {
-    loading.value = true;
-    connectChat(globalState.token).then(() => {
-      // This no longer returns anything?
-    }).catch(_error => {
-      toasterStore.responseError({error: "Failed to establish WebSocket connection to server"});
-    }).finally(() => {
-      loading.value = false;
-    })
-  }
-
-  function sendMessage(message: String) {
-    if (globalState.websocketConnection !== null && globalState.websocketConnection.readyState === WebSocket.OPEN) {
-      const channelData: ChatChannel = selectedChannel.value as ChatChannel;
-      const sendMessagePacket: WebSocketRequest = {
-        "type": WebsocketRequestType.CreateMessage,
-        "data": {channel_id: channelData._id, contents: message, reply_to: null }
-      };
-      globalState.websocketConnection.send(JSON.stringify(sendMessagePacket));
-    } else {
-      toasterStore.responseError({error: "Tried to send a message but the server connection has been closed"});
-    }
-  }
-
-  // Is this the most optimal way to do this?
-  // Watch global state, when it changes we assume that we have a new message
-  watch(globalState, (newState, _oldState) => {
-    // Wait a tick to ensure the DOM has been updated with the new message
-    nextTick(() => {
-      scrollToBottom();
-
-      // If we have a new message, change the most recent message for our chat channel. Do this locally
-      // rather than re-poll the server for something we can do locally
-      if (selectedChannel.value !== null) {
-        let most_recent_message = globalState.chatMessages.get(selectedChannel.value._id)?.at(-1);
-        if (most_recent_message !== undefined) {
-          selectedChannel.value.most_recent_message_id = most_recent_message.atomic_id;
-        }
-      }
-    });
-  });
-
-  getChatChannels();
-  establishWebsocketConnection();
+onMounted(loadChannels)
 </script>
 
 <template>
   <div class="chat-container">
-    <!-- TODO: Replace this with something that actually handles the ws connection closing -->
-    <div v-if="globalState.websocketConnection === null">DEBUG: WS CONNECTION IS CLOSED</div>
-    <div class="channel-list">
-      <div>
-        <a>Create Channel</a>
+    <nav class="channel-list" aria-label="Chat channels">
+      <h2>Channels</h2>
+      <div class="channel-actions">
+        <button type="button" :disabled="creating || managing" @click="openCreateForm">
+          Create channel
+        </button>
+        <button
+          type="button"
+          :disabled="creating || managing || listing"
+          :aria-expanded="managing"
+          @click="managing = true"
+        >
+          Manage channels
+        </button>
       </div>
-      <hr />
-      <div v-for="(channel, index) in chatChannels" :key="index" class="channel-listing">
-        <a @click="selectChatChannel(channel._id)">
-          <span> {{ channel.name || channel.slug }}</span>
-        </a>
+      <p v-if="listing" role="status">Loading channels…</p>
+      <div v-if="listError" role="alert">
+        <p>{{ listError }}</p>
+        <button type="button" :disabled="managing" @click="loadChannels">Retry</button>
       </div>
-    </div>
-    <div>
-      <div class="chat-area" :key="selectedChannelName" v-if="selectedChannel !== null">
-        <h2>{{ selectedChannelName }}</h2>
-        <div ref="scrollable-area" class="messages-area">
-          <!-- <div ref="scrollable-area-top"></div> -->
-          <button :disabled="loading === true" @click="requestMessages">Load more messages</button>
-          <div v-for="(message, index) in globalState.chatMessages.get(selectedChannel._id)" :class="{'sent': globalState.currentUser?.id === message.author_id, 'received': globalState.currentUser?.id !== message.author_id}" :key="index">
-            <div v-if="index === 0 || (globalState.chatMessages.has(selectedChannel._id) && globalState.chatMessages.get(selectedChannel._id)[index - 1].author_id !== message.author_id)">
-              <span>{{ selectedChannelUserMap.get(message.author_id) || message.author_id }}</span>
-              <span class="message-datetime">
-                <timestamp :timestamp="message.updated_at"/>
-              </span>
-            </div>
-            <chat-message
-              :chatMessage="message"
-              :authorUsername="selectedChannelUserMap.get(message.author_id) || message.author_id"
-            />
+      <ul>
+        <li v-for="channel in channels" :key="channel._id">
+          <button
+            type="button"
+            class="channel-button"
+            :aria-current="channelId === channel._id ? 'true' : undefined"
+            @click="channelId = channel._id"
+          >
+            {{ channel.name || channel.slug }}
+          </button>
+        </li>
+      </ul>
+    </nav>
+
+    <section class="chat-area" aria-label="Conversation">
+      <p v-if="connection === 'connecting'" role="status">Connecting to chat…</p>
+      <div v-else-if="connection === 'disconnected'" class="connection-status" role="status">
+        Chat is disconnected. <button type="button" @click="reconnect">Reconnect</button>
+      </div>
+      <CreateChannelForm
+        v-if="creating"
+        :saving="saving"
+        :error="createError"
+        @create="createChannel"
+        @cancel="creating = false"
+      />
+      <ManageChannels
+        v-if="managing"
+        :channels="channels"
+        :user-id="globalState.currentUser?.id"
+        @joined="addJoinedChannel"
+        @left="removeLeftChannel"
+        @close="managing = false"
+      />
+
+      <template v-if="selectedChannel">
+        <h2>{{ selectedChannel.name || selectedChannel.slug }}</h2>
+        <div
+          :key="selectedChannel._id"
+          ref="timeline"
+          class="messages-area"
+          @scroll.passive="handleTimelineScroll"
+        >
+          <div v-if="historyError" role="alert">
+            <p>{{ historyError }}</p>
+            <button type="button" :disabled="!canSend" @click="loadHistory">Retry history</button>
           </div>
+          <p v-else-if="connection === 'connected' && !hasHistory" role="status">
+            Loading messages…
+          </p>
+          <p v-else-if="hasHistory && !messages.length">No messages yet.</p>
+          <ol class="message-list" aria-label="Messages">
+            <ChatMessage v-for="row in rows" :key="row.message._id" v-bind="row" />
+          </ol>
         </div>
-        <MessageInput class="message-input" @send-message="sendMessage"/>
-      </div>
-    </div>
+        <p v-if="sendError" role="alert">{{ sendError }}</p>
+        <MessageInput v-model="draft" :can-send="canSend" :sending="sending" @send="sendMessage" />
+      </template>
+      <p v-else-if="!listing && !listError && !creating && !managing">
+        Create or join a channel to start chatting.
+      </p>
+    </section>
   </div>
 </template>
 
-<style>
+<style scoped>
+/* Let Chat use the viewport while keeping the navigation at its intrinsic width. */
+:global(#app:has(.chat-container)) {
+  display: block;
+  max-width: 80vw;
+}
+:global(.app:has(.chat-container)) {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+:global(main:has(> .chat-container)) {
+  min-width: 0;
+  container-type: inline-size;
+}
+.chat-container {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+  gap: 1rem;
+  width: 100%;
+}
+.channel-list {
+  border-right: 1px solid var(--color-border);
+  padding-right: 0.75rem;
+  min-width: 0;
+}
+
+.channel-list ul,
+.message-list {
+  list-style: none;
+  padding: 0;
+  margin-right: 0.5vw; /* Margin so the scroll bar is not touching a message */
+}
+
+.channel-list ul {
+  margin-top: 0.75rem;
+}
+.channel-actions {
+  display: grid;
+  gap: 0.35rem;
+}
+.channel-button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 0.4rem;
+  margin-block: 0.15rem;
+}
+.channel-button[aria-current] {
+  background: #153c32;
+  color: var(--color-text);
+}
+.chat-area {
+  height: calc(100dvh - 4vh - 1rem);
+  min-height: 23rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.messages-area {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  overflow-anchor: none;
+}
+.message-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.4rem 0.25rem 0.4rem 0;
+}
+button {
+  font: inherit;
+}
+@container (max-width: 38rem) {
   .chat-container {
-    display: flex;
+    grid-template-columns: 1fr;
   }
-
   .channel-list {
-    max-width: 15vw;
-    margin-right: 30px;
+    border-right: 0;
   }
-
-  .channel-list > hr {
-    margin-top: 8px;
-    margin-bottom: 8px;
-  }
-
-  .channel-listing {
-    margin-bottom: 5px;
-  }
-
-  textarea {
-    resize: none;
-  }
-
-  .chat-area {
-    height: 94vh;
-    min-width: 60vw;
+  .channel-list ul {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    gap: 0.4rem;
   }
-
-  .chat-area button {
-    margin-top: 10px;
-    margin-bottom: 10px;
+  .chat-area {
+    height: 70vh;
   }
-
-  .messages-area {
-    flex-grow: 1;
-    overflow: auto;
-    flex-direction: column-reverse;
-  }
-
-  .message-datetime {
-    padding-left: 0.5vw;
-  }
-
-  .message-input {
-    width: 50vw;
-    display: block;
-    margin-left: auto;
-    margin-right: auto;
-  }
+}
 </style>

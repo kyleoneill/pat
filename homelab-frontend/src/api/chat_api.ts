@@ -1,75 +1,78 @@
-import { type CreateChatChannelData, type ListChatChannelsParams, type ChatChannelSubscribeData, type ChatMessage, type WebSocketError, WebsocketResponseType, type WebsocketMessageCreated } from '@/models/chat_interfaces';
+import axios from 'axios'
+import { websocket_base_url } from '@/../config.json'
+import type {
+  ChatChannel,
+  ChatChannelSubscribeData,
+  ChatMessage,
+  ChatSocketRequest,
+  ChatSocketResponse,
+  CreateChatChannelData,
+  ListChatChannelsParams
+} from '@/models/chat_interfaces'
 
-import axios from 'axios';
-import { websocket_base_url } from '@/../config.json';
-import { globalState } from '@/stores/store';
+// HTTP: channel metadata and membership
+export function createChatChannel(data: CreateChatChannelData) {
+  return axios.post<ChatChannel>('/chat/channels', data)
+}
 
-export async function connectChat(token: String) {
-  const socket = new WebSocket(`${websocket_base_url}/chat/ws?auth_token=${token}`);
-  socket.onmessage = (event) => {
-    const websocketResponse = JSON.parse(event.data);
-    if (websocketResponse.type === WebsocketResponseType.SendChatMessage) {
-      // We got a chat message from the server
-      const chatMessage: ChatMessage = websocketResponse.data;
-      // If the chatMessages map doesn't have this channel, make an entry for it
-      if (!globalState.chatMessages.has(chatMessage.channel_id)) {
-        globalState.chatMessages.set(chatMessage.channel_id, []);
-      }
-      globalState.chatMessages.get(chatMessage.channel_id)?.push(chatMessage);
+export function listChatChannels(params?: ListChatChannelsParams) {
+  return axios.get<ChatChannel[]>('/chat/channels', { params })
+}
+
+export function getChatChannel(channelId: string) {
+  return axios.get<ChatChannel>(`/chat/channels/${encodeURIComponent(channelId)}`)
+}
+
+export function chatChannelSubscribe(data: ChatChannelSubscribeData) {
+  return axios.put<ChatChannel>('/chat/channels/subscribe', data)
+}
+
+export function chatChannelUnsubscribe(data: ChatChannelSubscribeData) {
+  return axios.put<ChatChannel>('/chat/channels/unsubscribe', data)
+}
+
+// WebSocket: message history, sending, and live updates
+export function connectChat(token: string) {
+  const query = new URLSearchParams({ auth_token: token })
+  return new WebSocket(`${websocket_base_url.replace(/\/$/, '')}/chat/ws?${query}`)
+}
+
+function isMessage(value: unknown): value is ChatMessage {
+  if (!value || typeof value !== 'object') return false
+  const message = value as Partial<ChatMessage>
+  return (
+    typeof message._id === 'string' &&
+    typeof message.channel_id === 'string' &&
+    typeof message.author_id === 'string' &&
+    typeof message.contents === 'string' &&
+    typeof message.created_at === 'number' &&
+    Number.isSafeInteger(message.atomic_id)
+  )
+}
+
+export function readChatPacket(payload: unknown): ChatSocketResponse | null {
+  if (typeof payload !== 'string') return null
+  try {
+    const packet = JSON.parse(payload) as ChatSocketResponse | null
+    switch (packet?.type) {
+      case 'SendChatState':
+        return Array.isArray(packet.data) && packet.data.every(isMessage) ? packet : null
+      case 'SendChatMessage':
+      case 'SendUpdatedChatMessage':
+        return isMessage(packet.data) ? packet : null
+      case 'MessageCreated':
+        return typeof packet.data?.chat_channel_id === 'string' ? packet : null
+      case 'SendError':
+        return typeof packet.data?.msg === 'string' ? packet : null
+      default:
+        return null
     }
-    else if (websocketResponse.type === WebsocketResponseType.SendChatState) {
-      // The server sent an array of chat messages to give us a chat state
-      const chatMessages: Array<ChatMessage> = websocketResponse.data;
-      let channel_id: String = "";
-      chatMessages.forEach(message => {
-        if (!globalState.chatMessages.has(message.channel_id)) {
-          globalState.chatMessages.set(message.channel_id, []);
-        }
-        globalState.chatMessages.get(message.channel_id)?.push(message);
-        channel_id = message.channel_id;
-      });
-      if (channel_id !== "") {
-        globalState.chatMessages.get(channel_id)?.sort((a, b) => a.atomic_id - b.atomic_id);
-      }
-    }
-    else if (websocketResponse.type === WebsocketResponseType.MessageCreated) {
-      // TODO: This can't yet actually accomplish what it should (giving the user feedback on message creation)
-      // because a message is rendered when the server sends it back, not immediately after it's sent from the client
-      // and prior to server confirmation.
-
-      // Also, messages are stored in a list and might need to be stored as a nested hashmap of Map<channel_id, Map<msg_atomic_id, message>>
-      // for this to work
-      const messageCreatedData: WebsocketMessageCreated = websocketResponse.data;
-    }
-    else if (websocketResponse.type === WebsocketResponseType.SendError) {
-      const errorResponse: WebSocketError = websocketResponse.data;
-      console.error(`DEBUG: Websocket error ${errorResponse.status_code}: ${errorResponse.msg}`)
-      // TODO: Actual error handling
-    }
-  };
-  socket.onclose = (event) => {
-    // How do I know if I initiated this, or if the server did? If the server initiated, we want to try to re-start it again
-    globalState.setWebsocketConnection(null);
-  };
-  globalState.setWebsocketConnection(socket);
+  } catch {
+    return null
+  }
 }
 
-export async function createChatChannel(channelData: CreateChatChannelData) {
-  return await axios.post("/chat/channels", channelData);
-}
-
-export async function listChatChannels(channelListParams?: ListChatChannelsParams) {
-  return await axios.get("/chat/channels", {params: channelListParams});
-}
-
-export async function getChatChannel(channelId: String) {
-  return await axios.get(`/chat/channels/${channelId}`)
-}
-
-export async function chatChannelSubscribe(subscribeData: ChatChannelSubscribeData) {
-  return await axios.put("/chat/channels/subscribe", subscribeData);
-}
-
-export async function chatChannelUnsubscribe(subscribeData: ChatChannelSubscribeData) {
-  return await axios.put("/chat/channels/unsubscribe", subscribeData);
+export function sendChatPacket(socket: WebSocket, packet: ChatSocketRequest) {
+  if (socket.readyState !== WebSocket.OPEN) throw new Error('Chat socket is closed')
+  socket.send(JSON.stringify(packet))
 }

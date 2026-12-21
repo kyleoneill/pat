@@ -1,57 +1,56 @@
 <script setup lang="ts">
-  import type { Ref } from 'vue';
-  import { ref } from 'vue';
+import { computed, ref } from 'vue'
 
-  const MAX_ROWS_TO_RENDER = 10;
+const draft = defineModel<string>({ required: true })
+const props = defineProps<{ canSend: boolean; sending: boolean }>()
+const emit = defineEmits<{ send: [] }>()
+const textarea = ref<HTMLTextAreaElement | null>(null)
+const rows = computed(() => Math.min(draft.value.split('\n').length, 10))
 
-  const emit = defineEmits(['send-message']);
+function submit() {
+  if (!props.canSend || !draft.value.trim()) return
+  textarea.value?.focus()
+  emit('send')
+}
 
-  const messageContents: Ref<string> = ref("");
-
-  const inputRows: Ref<number> = ref(1);
-
-  function keyDown(keyDownEvent: KeyboardEvent) {
-    if (keyDownEvent.key === "Enter" && !keyDownEvent.shiftKey) {
-      if (messageContents.value.trim().length > 0) {
-        emit('send-message', messageContents.value);
-        messageContents.value = "";
-        resizeForNewlines();
-        keyDownEvent.preventDefault();
-      }
-    }
-  }
-
-  function resizeForNewlines() {
-    const newlines = messageContents.value.match(/\n/g)?.length || 0;
-    inputRows.value = Math.min(newlines + 1, MAX_ROWS_TO_RENDER);
-  }
+function handleKey(event: KeyboardEvent) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
+  event.preventDefault()
+  submit()
+}
 </script>
 
 <template>
-  <textarea
-    v-model="messageContents"
-    v-on:keydown="keyDown"
-    v-on:input="resizeForNewlines"
-    :rows="inputRows"
-    class="text-input"
-  ></textarea>
+  <form class="message-input" @submit.prevent="submit">
+    <textarea
+      ref="textarea"
+      v-model="draft"
+      aria-label="Message"
+      placeholder="Message"
+      :rows="rows"
+      :readonly="sending"
+      @keydown="handleKey"
+    ></textarea>
+    <button type="submit" :disabled="!canSend || !draft.trim()">
+      {{ sending ? 'Sending…' : 'Send' }}
+    </button>
+  </form>
 </template>
 
 <style scoped>
-  .text-input {
-    font-family:
-            Inter,
-            -apple-system,
-            BlinkMacSystemFont,
-            'Segoe UI',
-            Roboto,
-            Oxygen,
-            Ubuntu,
-            Cantarell,
-            'Fira Sans',
-            'Droid Sans',
-            'Helvetica Neue',
-            sans-serif;
-    font-size: medium;
-  }
+.message-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  padding: 0.4rem;
+  font: inherit;
+}
+button {
+  padding: 0.4rem 0.75rem;
+}
 </style>
