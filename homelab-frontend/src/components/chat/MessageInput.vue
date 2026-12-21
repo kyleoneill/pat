@@ -1,11 +1,39 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref, watch } from 'vue'
 
 const draft = defineModel<string>({ required: true })
-const props = defineProps<{ canSend: boolean; sending: boolean, channelName: string }>()
+const props = defineProps<{ canSend: boolean; sending: boolean; channelName: string }>()
 const emit = defineEmits<{ send: [] }>()
 const textarea = ref<HTMLTextAreaElement | null>(null)
-const rows = computed(() => Math.min(draft.value.split('\n').length, 10))
+
+function resizeTextarea() {
+  const input = textarea.value
+  if (!input) return
+  const scrollTop = input.scrollTop
+  input.style.height = ''
+  if (!input.value) return
+
+  // Measure wrapped text at full width, then let overflow scroll at the height limit.
+  input.style.overflowY = 'hidden'
+  const verticalBorders = input.offsetHeight - input.clientHeight
+  input.style.height = `${input.scrollHeight + verticalBorders}px`
+  input.style.overflowY = ''
+  input.scrollTop = scrollTop
+}
+
+watch([draft, textarea], resizeTextarea, { flush: 'post' })
+watch(textarea, (input, _, onCleanup) => {
+  if (!input || typeof ResizeObserver === 'undefined') return
+  let width = input.offsetWidth
+  const observer = new ResizeObserver(() => {
+    const nextWidth = input.offsetWidth
+    if (nextWidth === width) return
+    width = nextWidth
+    resizeTextarea()
+  })
+  observer.observe(input)
+  onCleanup(() => observer.disconnect())
+})
 
 function submit() {
   if (!props.canSend || !draft.value.trim()) return
@@ -28,7 +56,7 @@ function handleKey(event: KeyboardEvent) {
       aria-label="Message"
       :placeholder="`Message '${props.channelName}'`"
       maxlength="4000"
-      :rows="rows"
+      rows="1"
       :readonly="sending"
       @keydown="handleKey"
     ></textarea>
@@ -45,6 +73,8 @@ function handleKey(event: KeyboardEvent) {
 textarea {
   flex: 1;
   min-width: 0;
+  max-height: calc(10lh + 0.8rem + 2px);
+  overflow-y: auto;
   resize: none;
   padding: 0.4rem;
   font: inherit;
