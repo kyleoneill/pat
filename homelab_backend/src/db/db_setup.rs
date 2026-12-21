@@ -31,7 +31,7 @@ pub async fn initialize_database_handle(connection_string: String, database_name
             let admin_password: String = dotenv!("ADMIN_PASSWORD_HASH").to_owned();
             let salt: String = dotenv!("ADMIN_SALT").to_owned();
 
-            db_create_user(&db_handle, "admin".to_owned(), admin_password, AuthLevel::Admin, salt)
+            db_create_user(&db_handle, "admin".to_owned(), admin_password, AuthLevel::Admin, salt, "admin".to_owned())
                 .await
                 .expect("DB error during initialization when creating an admin account");
         }

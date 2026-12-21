@@ -17,7 +17,7 @@ use crate::{
         AuthLevel, ReturnUser,
         jwt::encode_jwt,
         user_db::{db_create_user, db_delete_user, db_get_user_by_id, db_get_user_by_username, db_update_user},
-        validation::{LoginUserSchema, UpdateUserSchema},
+        validation::{CreateUserSchema, LoginUserSchema, UpdateUserSchema},
     },
 };
 
@@ -82,22 +82,28 @@ async fn auth_user(State(app_state): State<Arc<AppState>>, Json(credentials): Js
     }
 }
 
-async fn create_user(State(app_state): State<Arc<AppState>>, Json(credentials): Json<LoginUserSchema>) -> ReturnData<String> {
+async fn create_user(State(app_state): State<Arc<AppState>>, Json(create_user_data): Json<CreateUserSchema>) -> ReturnData<String> {
     let pool = &app_state.db;
 
     // Check the database if this username is already taken
-    if db_get_user_by_username(pool, credentials.username.as_str()).await.is_ok() {
-        return ReturnData::bad_request(format!("Username '{}' is already taken", credentials.username));
+    let username = create_user_data.username.clone();
+    if db_get_user_by_username(pool, username.as_str()).await.is_ok() {
+        return ReturnData::bad_request(format!("Username '{}' is already taken", username));
+    };
+
+    let nickname = match create_user_data.nickname {
+        Some(user_nickname) => user_nickname,
+        None => username.clone(),
     };
 
     // Generate a salt for the user
     let salt = generate_salt();
 
     // Generate a password hash from the input password and the salt
-    let hash = hash_password(credentials.password.clone(), salt.as_str());
+    let hash = hash_password(create_user_data.password.clone(), salt.as_str());
 
     // Create a user in the database
-    let user = match db_create_user(pool, credentials.username.clone(), hash, AuthLevel::User, salt).await {
+    let user = match db_create_user(pool, username, hash, AuthLevel::User, salt, nickname).await {
         Ok(user) => user,
         Err(e) => return e.into(),
     };
@@ -132,6 +138,12 @@ async fn update_user_me(
     if let Some(new_password) = update_data.password {
         let hash = hash_password(new_password, user.salt.as_str());
         update_data.password = Some(hash);
+    }
+
+    // If the user is changing their username, not changing their nickname, and are using the default nickname,
+    // then we need to update their default nickname
+    if user.has_default_nickname() && update_data.nickname.is_none() && update_data.username.is_some() {
+        update_data.nickname = Some(update_data.username.clone().expect("Username must be Some after checking is_some on it"));
     }
 
     match db_update_user(pool, user, update_data).await {
