@@ -252,7 +252,7 @@ onMounted(loadChannels)
           </ol>
         </div>
         <p v-if="sendError" role="alert">{{ sendError }}</p>
-        <MessageInput v-model="draft" :can-send="canSend" :sending="sending" @send="sendMessage" />
+        <MessageInput v-model="draft" :channel-name="selectedChannel.name || selectedChannel.slug" :can-send="canSend" :sending="sending" @send="sendMessage" />
       </template>
       <p v-else-if="!listing && !listError && !creating && !managing">
         Create or join a channel to start chatting.

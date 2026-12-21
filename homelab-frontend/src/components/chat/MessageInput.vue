@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 
 const draft = defineModel<string>({ required: true })
-const props = defineProps<{ canSend: boolean; sending: boolean }>()
+const props = defineProps<{ canSend: boolean; sending: boolean, channelName: string }>()
 const emit = defineEmits<{ send: [] }>()
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const rows = computed(() => Math.min(draft.value.split('\n').length, 10))
@@ -26,15 +26,12 @@ function handleKey(event: KeyboardEvent) {
       ref="textarea"
       v-model="draft"
       aria-label="Message"
-      placeholder="Message"
+      :placeholder="`Message '${props.channelName}'`"
       maxlength="4000"
       :rows="rows"
       :readonly="sending"
       @keydown="handleKey"
     ></textarea>
-    <button type="submit" :disabled="!canSend || !draft.trim()">
-      {{ sending ? 'Sending…' : 'Send' }}
-    </button>
   </form>
 </template>
 
@@ -44,13 +41,21 @@ function handleKey(event: KeyboardEvent) {
   align-items: flex-end;
   gap: 0.5rem;
 }
+
 textarea {
   flex: 1;
   min-width: 0;
-  resize: vertical;
+  resize: none;
   padding: 0.4rem;
   font: inherit;
+  background: #222327;
+  color: var(--color-text);
 }
+
+textarea:focus {
+  outline: 1px solid var(--vt-c-text-dark-2);
+}
+
 button {
   padding: 0.4rem 0.75rem;
 }
