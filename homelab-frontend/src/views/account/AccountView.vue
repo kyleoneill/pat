@@ -10,6 +10,7 @@
 
   const loading = ref(false);
   const newUsername = ref('');
+  const newNickname = ref('');
   const newPassword = ref('');
   const confirmPassword = ref('');
 
@@ -20,9 +21,10 @@
     }
 
     loading.value = true;
-    updateUser(newUsername.value, newPassword.value)
+    updateUser(newUsername.value, newPassword.value, newNickname.value)
       .then(updateUserResponse => {
         globalState.setCurrentUser(updateUserResponse.data);
+        newNickname.value = '';
         toasterStore.success({text: "Successfully updated account"})
       }).catch(error => {
         toasterStore.responseError({error: error});
@@ -39,16 +41,21 @@
   <main>
     <h1>Account Settings</h1>
     <h3>Username: {{ globalState.currentUser?.username }}</h3>
+    <h3>Nickname: {{ globalState.currentUser?.nickname || globalState.currentUser?.username }}</h3>
     <div class="account-settings">
       <div>
         <p>New Username:</p>
-        <input v-model="newUsername"></input>
+        <input v-model="newUsername" />
+      </div>
+      <div>
+        <label for="account-nickname">New nickname:</label>
+        <input id="account-nickname" v-model="newNickname" autocomplete="nickname" />
       </div>
       <div>
         <p>New password:</p>
-        <input v-model="newPassword" type="password"></input>
+        <input v-model="newPassword" type="password" />
         <p>Confirm password:</p>
-        <input v-model="confirmPassword" type="password"></input>
+        <input v-model="confirmPassword" type="password" />
       </div>
       <button :disabled="loading === true" @click="updateAccount">Update Account</button>
     </div>
@@ -64,5 +71,8 @@
   }
   .account-settings > div {
     margin-top: 1.5rem;
+  }
+  .account-settings label {
+    display: block;
   }
 </style>

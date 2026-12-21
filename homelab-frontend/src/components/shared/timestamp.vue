@@ -8,7 +8,7 @@
 </script>
 
 <template>
-  <span class="timestamp">{{ date.toLocaleDateString() }} {{ date.toLocaleTimeString() }}</span>
+  <span class="timestamp">{{ date.toLocaleDateString() }} {{ date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) }}</span>
 </template>
 
 <style>

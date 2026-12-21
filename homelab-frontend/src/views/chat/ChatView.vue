@@ -25,9 +25,17 @@ let lastScrollTop = 0
 const selectedChannel = computed(() =>
   channels.value.find((channel) => channel._id === channelId.value)
 )
-const authorNames = computed(
-  () => new Map(selectedChannel.value?.subscribers.map(({ id, username }) => [id, username]))
-)
+const authorNames = computed(() => {
+  const names = new Map(
+    selectedChannel.value?.subscribers.map(({ id, nickname, username }) => [
+      id,
+      nickname?.trim() || username
+    ])
+  )
+  const currentUser = globalState.currentUser
+  if (currentUser) names.set(currentUser.id, currentUser.nickname?.trim() || currentUser.username)
+  return names
+})
 const {
   connection,
   messages,
@@ -52,10 +60,7 @@ const rows = computed(() =>
     return {
       message,
       sent,
-      authorName:
-        authorNames.value.get(message.author_id) ??
-        (sent ? globalState.currentUser?.username : undefined) ??
-        'Unknown user',
+      authorName: authorNames.value.get(message.author_id) ?? 'Unknown user',
       showHeader:
         !previous ||
         previous.author_id !== message.author_id ||
@@ -166,6 +171,7 @@ onMounted(loadChannels)
 
 <template>
   <div class="chat-container">
+    <!-- Chat channel sidebar -->
     <nav class="channel-list" aria-label="Chat channels">
       <h2>Channels</h2>
       <div class="channel-actions">
@@ -200,11 +206,14 @@ onMounted(loadChannels)
       </ul>
     </nav>
 
+    <!-- Chat main content area -->
     <section class="chat-area" aria-label="Conversation">
       <p v-if="connection === 'connecting'" role="status">Connecting to chat…</p>
       <div v-else-if="connection === 'disconnected'" class="connection-status" role="status">
         Chat is disconnected. <button type="button" @click="reconnect">Reconnect</button>
       </div>
+      
+      <!-- Channel management views -->
       <CreateChannelForm
         v-if="creating"
         :saving="saving"
@@ -221,6 +230,7 @@ onMounted(loadChannels)
         @close="managing = false"
       />
 
+      <!-- Main chat view when a channel is selected -->
       <template v-if="selectedChannel">
         <h2>{{ selectedChannel.name || selectedChannel.slug }}</h2>
         <div

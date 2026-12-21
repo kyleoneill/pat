@@ -41,8 +41,8 @@ class TestSocket extends EventTarget {
   }
 }
 
-const self = { id: 'me', username: 'Alex' }
-const other = { id: 'other', username: 'Sam' }
+const self = { id: 'me', username: 'Alex', nickname: '' }
+const other = { id: 'other', username: 'Sam', nickname: 'Sammy' }
 
 function channel(id: string, name: string): ChatChannel {
   return {
@@ -234,10 +234,13 @@ describe('ChatView', () => {
     ])
     expect(rows[0].get('.chat-contents').element.textContent).toBe('First\n<em>literal</em>')
     expect(rows[0].find('em').exists()).toBe(false)
-    expect(rows[0].get('.message-header').text()).toContain('Sam')
+    expect(rows[0].get('.message-header > span').text()).toBe('Sammy')
     expect(rows[1].find('.message-header').exists()).toBe(false)
-    expect(rows[2].get('.message-header').text()).toContain('Alex')
+    expect(rows[2].get('.message-header > span').text()).toBe('Alex')
     expect(rows[2].classes()).toContain('sent')
+    globalState.setCurrentUser({ ...self, nickname: 'Lex' })
+    await flushPromises()
+    expect(rows[2].get('.message-header > span').text()).toBe('Lex')
 
     socket.receive({ type: 'SendUpdatedChatMessage', data: { ...first, contents: 'Edited' } })
     socket.receive({ type: 'SendChatMessage', data: first })

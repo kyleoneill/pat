@@ -27,6 +27,7 @@ function handleKey(event: KeyboardEvent) {
       v-model="draft"
       aria-label="Message"
       placeholder="Message"
+      maxlength="4000"
       :rows="rows"
       :readonly="sending"
       @keydown="handleKey"
