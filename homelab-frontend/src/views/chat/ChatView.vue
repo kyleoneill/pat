@@ -61,6 +61,8 @@ const rows = computed(() =>
       message,
       sent,
       authorName: authorNames.value.get(message.author_id) ?? 'Unknown user',
+      // Show the header for this message if there is no previous message, the previous message had a different author,
+      // or the previous message was sent over 5 min prior to this
       showHeader:
         !previous ||
         previous.author_id !== message.author_id ||

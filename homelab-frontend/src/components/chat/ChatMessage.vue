@@ -26,19 +26,27 @@ defineProps<{
   max-width: 85%;
   min-width: 0;
 }
-.chat-message.sent {
-  align-self: flex-end;
-}
+
 .message-header {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
   align-items: baseline;
-  margin-top: 0.55rem;
+  margin-top: 0.75rem;
 }
-.sent .message-header {
+
+/*
+Uncomment below to swap to an alternating-side style (my messages on right, others on left),
+maybe have this be a configurable option?
+*/
+/* .sent .message-header {
   justify-content: flex-end;
 }
+
+ .chat-message.sent {
+  align-self: flex-end;
+} */
+
 .chat-contents {
   padding: 0.4rem 0.75rem;
   border-radius: 8px;
