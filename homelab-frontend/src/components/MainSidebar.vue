@@ -32,7 +32,6 @@ import { RouterLink } from 'vue-router'
 }
 
 .sidebar hr {
-  border-color: var(--vt-c-text-light-2);
   margin-bottom: 0.25rem;
 }
 

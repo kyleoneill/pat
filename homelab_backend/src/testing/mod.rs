@@ -77,6 +77,9 @@ impl TestHelper {
 pub struct TestUser {
     pub token: String,
     pub username: String,
+    // TODO: repeating fields like this is fine for now but we may want to just include a User in
+    //       this struct with convenience methods to access data rather than duplicating repeatedly
+    pub nickname: String,
     pub password: String,
     pub user_id: String,
 }
@@ -90,6 +93,7 @@ impl TestUser {
         Self {
             token,
             username: user.username,
+            nickname: user.nickname,
             password: actual_password.to_string(),
             user_id: user.id,
         }
@@ -104,6 +108,7 @@ impl From<TestUser> for ReturnUser {
     fn from(value: TestUser) -> Self {
         Self {
             id: value.user_id,
+            nickname: value.nickname,
             username: value.username,
         }
     }

@@ -35,6 +35,8 @@ mod user_testing {
         // get user
         let user_me = helper.get_user_me(token.as_str()).await.unwrap();
         assert_eq!(user_me.username.as_str(), username);
+        // Nickname should be equal to the username when it isn't included in account creation
+        assert_eq!(user_me.nickname.as_str(), user_me.username.as_str());
 
         // Update
         {
@@ -68,6 +70,25 @@ mod user_testing {
                 new_username,
                 "Failed to assert that the username has been changed after an update"
             );
+            assert_eq!(
+                updated_user.nickname.as_str(),
+                updated_user.username.as_str(),
+                "Changing the username of a user with a default nickname should result in the nickname changing with it"
+            );
+
+            // Update the nickname
+            let update_data = json!({"nickname": "User Nickname"});
+            let updated_user = helper
+                .update_user(user_two_token.as_str(), update_data)
+                .await
+                .expect("Failed to update nickname of user 2");
+            assert_eq!(
+                updated_user.nickname.as_str(),
+                "User Nickname",
+                "Failed to assert that a users nickname was updated"
+            );
+            // Only updating the nickname should not change the username
+            assert_eq!(updated_user.username, new_username);
 
             // TODO: https://github.com/kyleoneill/pat/issues/48
             // // Try to make a request with user two's existing token, which should have been kicked
