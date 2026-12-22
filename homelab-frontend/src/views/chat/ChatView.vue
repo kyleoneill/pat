@@ -189,6 +189,7 @@ onMounted(loadChannels)
           Manage channels
         </button>
       </div>
+      <hr />
       <p v-if="listing" role="status">Loading channels…</p>
       <div v-if="listError" role="alert">
         <p>{{ listError }}</p>
@@ -292,25 +293,29 @@ onMounted(loadChannels)
   gap: 1rem;
   width: 100%;
 }
+
 .channel-list {
   border-right: 1px solid var(--color-border);
   padding-right: 0.75rem;
   min-width: 0;
 }
-
 .channel-list ul,
 .message-list {
   list-style: none;
   padding: 0;
-  margin-right: 0.5vw; /* Margin so the scroll bar is not touching a message */
+  margin-right: 0.5vw; /* Margin so the scroll bar is not touching a message when they're rendering with an alternating style */
 }
-
 .channel-list ul {
   margin-top: 0.75rem;
 }
+.channel-list hr {
+  margin: 1rem 0 1rem 0;
+}
+
 .channel-actions {
   display: grid;
   gap: 0.35rem;
+  margin-top: 0.5rem;
 }
 .channel-button {
   width: 100%;

@@ -82,4 +82,8 @@ main {
   margin-top: 4vh;
 }
 
+hr {
+  border-color: var(--vt-c-text-light-2);
+}
+
 </style>
