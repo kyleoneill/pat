@@ -260,6 +260,17 @@ onMounted(loadChannels)
         Create or join a channel to start chatting.
       </p>
     </section>
+
+    <!-- Show subscribers for the current channel -->
+    <aside v-if="selectedChannel" class="member-list" aria-labelledby="channel-members-heading">
+      <h2 id="channel-members-heading">Chat Members</h2>
+      <ul v-if="selectedChannel.subscribers.length">
+        <li v-for="member in selectedChannel.subscribers" :key="member.id">
+          {{ authorNames.get(member.id) }}
+        </li>
+      </ul>
+      <p v-else>No members to display.</p>
+    </aside>
   </div>
 </template>
 
@@ -267,7 +278,6 @@ onMounted(loadChannels)
 /* Let Chat use the viewport while keeping the navigation at its intrinsic width. */
 :global(#app:has(.chat-container)) {
   display: block;
-  max-width: 80vw;
 }
 :global(.app:has(.chat-container)) {
   grid-template-columns: max-content minmax(0, 1fr);
@@ -332,8 +342,40 @@ onMounted(loadChannels)
   gap: 0.2rem;
   padding: 0.4rem 0.25rem 0.4rem 0;
 }
+
+.member-list {
+  grid-column: -2 / -1;
+  align-self: start;
+  min-width: 200px;
+  max-height: calc(100dvh - 4vh - 1rem);
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border);
+  padding: 0.75rem;
+}
+.member-list ul {
+  list-style: none;
+  padding: 0;
+}
+.member-list li {
+  padding-block: 0.25rem;
+  overflow-wrap: anywhere;
+  font-size: var(--small-text-size);
+}
+
 button {
   font: inherit;
+}
+@container (min-width: 54rem) {
+  .chat-container:has(> .member-list) {
+    grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) 12rem;
+  }
+  .member-list {
+    grid-column: auto;
+    max-height: calc(100dvh - 4vh - 1rem);
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+    padding-top: 0;
+  }
 }
 @container (max-width: 38rem) {
   .chat-container {

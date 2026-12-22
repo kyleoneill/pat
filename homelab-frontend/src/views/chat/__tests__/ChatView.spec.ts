@@ -238,9 +238,14 @@ describe('ChatView', () => {
     expect(rows[1].find('.message-header').exists()).toBe(false)
     expect(rows[2].get('.message-header > span').text()).toBe('Alex')
     expect(rows[2].classes()).toContain('sent')
+    expect(wrapper.findAll('.member-list li').map((member) => member.text())).toEqual([
+      'Alex',
+      'Sammy'
+    ])
     globalState.setCurrentUser({ ...self, nickname: 'Lex' })
     await flushPromises()
     expect(rows[2].get('.message-header > span').text()).toBe('Lex')
+    expect(wrapper.get('.member-list li').text()).toBe('Lex')
 
     socket.receive({ type: 'SendUpdatedChatMessage', data: { ...first, contents: 'Edited' } })
     socket.receive({ type: 'SendChatMessage', data: first })
@@ -250,10 +255,17 @@ describe('ChatView', () => {
   })
 
   it('handles channel switches while another channel is loading, including empty history packets', async () => {
+    vi.mocked(axios.get).mockResolvedValueOnce({
+      data: [
+        channel('general', 'General'),
+        { ...channel('offtopic', 'Off topic'), subscribers: [self] }
+      ]
+    })
     const socket = await start()
     socket.open()
     await flushPromises()
     await click('Off topic')
+    expect(wrapper.findAll('.member-list li').map((member) => member.text())).toEqual(['Alex'])
     expect(socket.sent).toHaveLength(1)
     await history(socket, [])
     expect(socket.sent[1]).toMatchObject({ type: 'GetChatState', data: { channel_id: 'offtopic' } })
@@ -265,6 +277,10 @@ describe('ChatView', () => {
     expect(wrapper.text()).toContain('Only off topic')
     expect(wrapper.text()).not.toContain('Only in General')
     await click('General')
+    expect(wrapper.findAll('.member-list li').map((member) => member.text())).toEqual([
+      'Alex',
+      'Sammy'
+    ])
     expect(wrapper.text()).toContain('Only in General')
     expect(wrapper.text()).not.toContain('Only off topic')
     expect(socket.sent).toHaveLength(2)
