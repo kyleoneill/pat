@@ -352,7 +352,7 @@ onMounted(loadChannels)
   grid-column: -2 / -1;
   align-self: start;
   min-width: 200px;
-  max-height: calc(100dvh - 4vh - 1rem);
+  height: calc(100dvh - 4vh - 1rem);
   overflow-y: auto;
   border-top: 1px solid var(--color-border);
   padding: 0.75rem;

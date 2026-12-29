@@ -16,6 +16,7 @@ const router = createRouter({
     {
       path: '/my_account',
       name: 'my-account',
+      // component is lazy-loaded when the route is visited.
       component: () => import('../views/account/AccountView.vue')
     }, 
     ...remindersRoutes,
