@@ -1,98 +1,61 @@
-import type { ReturnUser } from "./user_interfaces";
+import type { ReturnUser } from './user_interfaces'
+
+export enum ChatChannelType {
+  Group = 1
+}
 
 export interface CreateChatChannelData {
-  name?: String,
-  channel_type: Number,
-  slug: String,
+  name?: string
+  channel_type: ChatChannelType
+  slug: string
 }
 
 export interface ListChatChannelsParams {
-  my_channels?: boolean,
-  all_channels?: boolean,
-  subscribed?: boolean,
+  my_channels?: boolean
+  subscribed?: boolean
 }
 
 export interface ChatChannelSubscribeData {
-  channel_id: String,
+  channel_id: string
 }
 
 export interface ChatChannel {
-  _id: String,
-  slug: String,
-  channel_type: String,
-  name?: String,
-  pinned_messages: Array<String>,
-  subscribers: Array<ReturnUser>,
-  owner_id: String,
-  created_at: Number,
-  most_recent_message_id: number,
-}
-
-interface EmojiDetails {
-  id: String,
-  name: String,
-}
-
-interface Reactions {
-  count: number,
-  emoji: EmojiDetails,
+  _id: string
+  slug: string
+  channel_type: 'DirectMessage' | 'Group' | 'Server'
+  name: string | null
+  pinned_messages: string[]
+  subscribers: ReturnUser[]
+  owner_id: string
+  created_at: number
+  most_recent_message_id: number
 }
 
 export interface ChatMessage {
-  _id: String,
-  channel_id: String,
-  author_id: String,
-  contents: String,
-  reply_to: String | null,
-  reactions: Array<Reactions>,
-  pinned: boolean,
-  created_at: number,
-  updated_at: number,
-  atomic_id: number,
+  _id: string
+  channel_id: string
+  author_id: string
+  contents: string
+  reply_to: string | null
+  reactions: { count: number; emoji: { id: string; name: string } }[]
+  pinned: boolean
+  created_at: number
+  updated_at: number
+  atomic_id: number
 }
 
+export type ChatSocketRequest =
+  | {
+      type: 'CreateMessage'
+      data: { channel_id: string; contents: string; reply_to: string | null }
+    }
+  | {
+      type: 'GetChatState'
+      data: { channel_id: string; atomic_message_id: number; message_count: number }
+    }
 
-// REQUESTS TO SERVER
-interface SendMessagePacket {
-  channel_id: String,
-  contents: String,
-  reply_to: String | null,
-}
-
-interface RequestMessages {
-  message_count: Number,
-  atomic_message_id: Number,
-  channel_id: String,
-}
-
-export enum WebsocketRequestType {
-  CreateMessage = "CreateMessage",
-  GetChatState = "GetChatState",
-}
-
-export interface WebSocketRequest {
-  type: WebsocketRequestType,
-  data: SendMessagePacket | RequestMessages,
-}
-
-export enum WebsocketResponseType {
-  SendChatMessage = "SendChatMessage",
-  SendChatState = "SendChatState",
-  MessageCreated = "MessageCreated",
-  SendError = "SendError",
-}
-
-export interface WebSocketResponse {
-  type: WebsocketResponseType,
-  data: ChatMessage | Array<ChatChannel> | WebSocketError | WebsocketMessageCreated,
-}
-
-export interface WebsocketMessageCreated {
-  atomic_message_id: Number,
-  channel_id: String,
-}
-
-export interface WebSocketError {
-  status_code: Number,
-  msg: String,
-}
+export type ChatSocketResponse =
+  | { type: 'SendChatMessage' | 'SendUpdatedChatMessage'; data: ChatMessage }
+  | { type: 'SendChatState'; data: ChatMessage[] }
+  | { type: 'MessageCreated'; data: { chat_channel_id: string; atomic_message_id: number } }
+  | { type: 'SendError'; data: { status_code: number; msg: string } }

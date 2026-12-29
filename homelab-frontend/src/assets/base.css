@@ -22,6 +22,9 @@
   --vt-c-text-dark-2: rgba(221, 221, 221, 0.64);
   --vt-c-text-dark-3: var(--vt-c-white-soft);
   --vt-c-text-dark-4: rgba(250, 250, 250, 0.80);
+
+  --danger-text-1: #8a0f0f;
+  --danger-text-2: #cf0e0e;
 }
 
 /* semantic color variables for this project */

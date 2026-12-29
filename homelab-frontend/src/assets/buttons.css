@@ -1,0 +1,59 @@
+/* Native buttons use this automatically. Add class="button" to links such as RouterLink.
+   Keep visual styles here; feature styles should only control layout and spacing. */
+:root {
+  --button-background: #3b3b3b;
+  --button-hover-background: #454545;
+  --button-border-color: #858585;
+  --button-text-color: var(--color-text);
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  box-sizing: border-box;
+  padding: 1px 6px;
+  border: 1px solid var(--button-border-color);
+  border-radius: 2px;
+  background: var(--button-background);
+  color: var(--button-text-color);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: none;
+}
+
+.delete-button {
+  background-color: var(--danger-text-2);
+}
+
+button[aria-pressed='true'],
+button[aria-current='true'],
+.button[aria-pressed='true'],
+.button[aria-current='true'] {
+  --button-background: #153c32;
+  --button-hover-background: #1c4e40;
+  --button-border-color: hsla(160, 100%, 37%, 1);
+}
+
+@media (hover: hover) {
+  button:enabled:hover,
+  .button:not(:disabled):hover {
+    background: var(--button-hover-background);
+  }
+}
+
+button:focus-visible,
+.button:focus-visible {
+  outline: 2px solid hsla(160, 100%, 37%, 1);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -3,7 +3,8 @@ use crate::{
     error_handler::DbError,
     models::user::{AuthLevel, User, validation::UpdateUserSchema},
 };
-use mongodb::bson::{Bson, Document, doc, oid::ObjectId};
+use mongodb::bson;
+use mongodb::bson::{Bson, doc, oid::ObjectId};
 
 impl MongoModel for User {
     fn collection_name() -> &'static str {
@@ -35,12 +36,20 @@ impl From<Bson> for AuthLevel {
     }
 }
 
-pub async fn db_create_user(db_handle: &PatDatabase, username: String, hash: String, auth_level: AuthLevel, salt: String) -> Result<User, DbError> {
+pub async fn db_create_user(
+    db_handle: &PatDatabase,
+    username: String,
+    hash: String,
+    auth_level: AuthLevel,
+    salt: String,
+    nickname: String,
+) -> Result<User, DbError> {
     let doc = doc! {
         "username": username,
         "password": hash,
         "auth_level": auth_level,
-        "salt": salt
+        "salt": salt,
+        "nickname": nickname,
     };
     db_handle.insert_and_retrieve_one(doc).await
 }
@@ -57,20 +66,13 @@ pub async fn db_get_user_by_id(db_handle: &PatDatabase, id: &str) -> Result<User
 }
 
 pub async fn db_update_user(db_handle: &PatDatabase, user: User, update_data: UpdateUserSchema) -> Result<User, DbError> {
-    let mut data = Document::new();
-
-    if let Some(username) = update_data.username {
-        data.insert("username", username);
+    let doc = match bson::to_document(&update_data) {
+        Ok(res) => res,
+        Err(_) => return Err(DbError::UnhandledException("Failed to process update request data".to_string())),
     };
-
-    if let Some(password) = update_data.password {
-        data.insert("password", password);
-    };
-
     let bson_id: ObjectId = user.mongo_id()?;
     let filter_doc = doc! { "_id": Bson::ObjectId(bson_id) };
-    let update_doc = doc! { "$set": data };
-    db_handle.find_and_update_one(filter_doc, update_doc).await
+    db_handle.find_and_update_one(filter_doc, doc).await
 }
 
 pub async fn db_delete_user(db_handle: &PatDatabase, user_id: String) -> Result<(), DbError> {

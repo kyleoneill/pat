@@ -112,7 +112,6 @@ h1 {
 
 button {
   margin-top: 1rem;
-  padding-inline: 1.25rem;
 }
 
 input {

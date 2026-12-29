@@ -40,9 +40,3 @@ function createNewCategory() {
   </div>
   <button :disabled="loading === true" @click="createNewCategory">Create Category</button>
 </template>
-
-<style scoped>
-button {
-  padding-inline: 1rem;
-}
-</style>

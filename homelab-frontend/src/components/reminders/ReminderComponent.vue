@@ -3,10 +3,10 @@ import type { Reminder } from '@/models/reminder_interfaces'
 
 const props = defineProps<{
   reminder: Reminder
+  deleting?: boolean
 }>()
 
 defineEmits(['delete-reminder'])
-
 </script>
 
 <template>
@@ -19,15 +19,18 @@ defineEmits(['delete-reminder'])
     </div>
     <div class="card-footer">
       <div class="card-details">
-        <p class="card-categories" v-if="props.reminder.categories.length > 0">Categories: {{ props.reminder.categories.join(', ') }}</p>
+        <p class="card-categories" v-if="props.reminder.categories.length > 0">
+          Categories: {{ props.reminder.categories.join(', ') }}
+        </p>
       </div>
-      <button @click="$emit('delete-reminder')" class="delete-button">Delete</button>
+      <button :disabled="deleting" @click="$emit('delete-reminder')" class="delete-button">
+        Delete
+      </button>
     </div>
   </div>
 </template>
 
 <style scoped>
-
 .reminder-card {
   border: 1px solid var(--color-border-light);
   border-radius: 0.5rem;
@@ -67,16 +70,5 @@ defineEmits(['delete-reminder'])
 
 .delete-button {
   margin-left: auto;
-  background-color: #ff4d4d;
-  color: white;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 4px;
-  cursor: pointer;
 }
-
-.delete-button:hover {
-  background-color: #ff3333;
-}
-
 </style>

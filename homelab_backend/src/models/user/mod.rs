@@ -40,6 +40,7 @@ pub struct User {
     #[serde(rename = "_id", deserialize_with = "deserialize_id")]
     id: String,
     pub username: String,
+    pub nickname: String,
     pub password: String,
     #[serde(deserialize_with = "deserialize")]
     pub auth_level: AuthLevel,
@@ -47,14 +48,21 @@ pub struct User {
 }
 
 impl User {
+    // TODO: Does this collide with the get_id from the MongoModel impl?
+    //       That impl is private and this is public, so maybe not?
     pub fn get_id(&self) -> String {
         self.id.clone()
+    }
+
+    pub fn has_default_nickname(&self) -> bool {
+        self.username == self.nickname
     }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct ReturnUser {
     pub id: String,
+    pub nickname: String,
     pub username: String,
 }
 
@@ -62,6 +70,7 @@ impl From<User> for ReturnUser {
     fn from(value: User) -> Self {
         Self {
             id: value.get_id(),
+            nickname: value.nickname,
             username: value.username,
         }
     }

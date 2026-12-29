@@ -111,7 +111,6 @@ select {
 input {
   width: 5rem;
 }
-button,
 input,
 select {
   font: inherit;

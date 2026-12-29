@@ -69,17 +69,13 @@
   margin-bottom: 1rem;
 }
 
-.button {
-  background: var(--vt-c-text-light-1);
-  padding: 5px;
-  text-align: center;
-  border-radius: 5px;
-  color: var(--color-text);
-}
-
 main {
   min-width: 50rem;
   margin-top: 4vh;
+}
+
+hr {
+  border-color: var(--vt-c-text-light-2);
 }
 
 </style>
