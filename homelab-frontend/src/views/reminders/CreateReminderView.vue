@@ -96,7 +96,4 @@ loading.value = false;
   margin-left: 0.5rem;
 }
 
-button {
-  padding-inline: 1rem;
-}
 </style>

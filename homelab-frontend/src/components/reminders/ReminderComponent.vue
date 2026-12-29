@@ -67,16 +67,6 @@ defineEmits(['delete-reminder'])
 
 .delete-button {
   margin-left: auto;
-  background-color: #ff4d4d;
-  color: white;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.delete-button:hover {
-  background-color: #ff3333;
 }
 
 </style>

@@ -433,24 +433,10 @@ onMounted(load)
   margin-block: 1rem;
 }
 
-.sections button[aria-pressed='true'] {
-  border-color: hsla(160, 100%, 37%, 1);
-  color: hsla(160, 100%, 37%, 1);
-}
-
-button,
 input,
 select {
   font: inherit;
   padding: 0.35rem 0.6rem;
-}
-
-button {
-  cursor: pointer;
-}
-
-button:disabled {
-  cursor: default;
 }
 
 .editor,

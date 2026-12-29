@@ -321,12 +321,7 @@ onMounted(loadChannels)
   width: 100%;
   text-align: left;
   overflow-wrap: anywhere;
-  padding: 0.4rem;
   margin-block: 0.15rem;
-}
-.channel-button[aria-current] {
-  background: #153c32;
-  color: var(--color-text);
 }
 .chat-area {
   height: calc(100dvh - 4vh - 1rem);
@@ -367,9 +362,6 @@ onMounted(loadChannels)
   font-size: var(--small-text-size);
 }
 
-button {
-  font: inherit;
-}
 @container (min-width: 54rem) {
   .chat-container:has(> .member-list) {
     grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) 12rem;

@@ -199,7 +199,5 @@
 
   button {
     margin-top: 2rem;
-    font-size: large;
-    padding: 0.5rem 1rem 0.5rem 1rem;
   }
 </style>

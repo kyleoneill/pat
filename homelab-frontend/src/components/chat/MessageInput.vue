@@ -86,7 +86,4 @@ textarea:focus {
   outline: 1px solid var(--vt-c-text-dark-2);
 }
 
-button {
-  padding: 0.4rem 0.75rem;
-}
 </style>
