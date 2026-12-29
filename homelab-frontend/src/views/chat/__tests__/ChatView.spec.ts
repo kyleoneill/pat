@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
 import type {
   ChatChannel,
   ChatMessage,
@@ -8,7 +9,8 @@ import type {
   ChatSocketResponse
 } from '@/models/chat_interfaces'
 import { globalState } from '@/stores/store'
-import ChatView from '../ChatView.vue'
+import ChatLayout from '../ChatLayout.vue'
+import chatRoutes from '@/router/chat_routes'
 
 class TestSocket extends EventTarget {
   static OPEN = 1
@@ -79,11 +81,23 @@ function message(
 }
 
 let wrapper: VueWrapper
+let router: Router
 
-async function start(attachTo?: HTMLElement) {
-  wrapper = mount(ChatView, { attachTo })
+async function start(attachTo?: HTMLElement, path = '/chat') {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ ...chatRoutes[0], component: ChatLayout }]
+  })
+  await router.push(path)
+  await router.isReady()
+  wrapper = mount(RouterView, { attachTo, global: { plugins: [router] } })
   await flushPromises()
   return TestSocket.instances[TestSocket.instances.length - 1]
+}
+
+async function navigate(path: string) {
+  await router.push(path)
+  await flushPromises()
 }
 
 async function click(label: string) {
@@ -117,6 +131,28 @@ afterEach(() => {
 })
 
 describe('ChatView', () => {
+  it('offers a retry for joined-channel loading failures on the management page', async () => {
+    vi.mocked(axios.get)
+      .mockImplementationOnce((_url, config) =>
+        config?.params.subscribed
+          ? Promise.reject(new Error('Offline'))
+          : Promise.resolve({ data: [] })
+      )
+      .mockImplementationOnce((_url, config) =>
+        config?.params.subscribed
+          ? Promise.reject(new Error('Offline'))
+          : Promise.resolve({ data: [] })
+      )
+      .mockResolvedValueOnce({ data: [channel('general', 'General')] })
+    await start(undefined, '/chat/channels/manage')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Could not load your channels')
+    expect(wrapper.text()).not.toContain('You haven’t joined any channels.')
+    await click('Retry your channels')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('General')
+    expect(wrapper.find('[aria-label="Chat channels"]').exists()).toBe(false)
+  })
+
   it('browses and joins channels over HTTP, then removes a channel after leaving it', async () => {
     const available = { ...channel('shared', 'Shared'), owner_id: other.id, subscribers: [other] }
     vi.mocked(axios.get)
@@ -130,27 +166,36 @@ describe('ChatView', () => {
     socket.open()
     await flushPromises()
     await history(socket, [])
+    await wrapper.get('textarea').setValue('Keep this draft')
 
-    await click('Manage channels')
+    await navigate('/chat/channels/manage')
+    expect(wrapper.find('[aria-label="Chat channels"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="Conversation"]').exists()).toBe(false)
+    expect(wrapper.find('.member-list').exists()).toBe(false)
     expect(axios.get).toHaveBeenLastCalledWith('/chat/channels', { params: { subscribed: false } })
     expect(wrapper.find('[aria-label="Leave General"]').exists()).toBe(false)
     await wrapper.get('[aria-label="Join Shared"]').trigger('click')
     await flushPromises()
     expect(put).toHaveBeenNthCalledWith(1, '/chat/channels/subscribe', { channel_id: 'shared' })
-    expect(wrapper.get('[aria-current="true"]').text()).toBe('General')
     expect(wrapper.find('[aria-label="Join Shared"]').exists()).toBe(false)
+    await navigate('/chat')
+    expect(wrapper.get('[aria-current="true"]').text()).toBe('General')
     await click('Shared')
     expect(socket.sent[1]).toMatchObject({ type: 'GetChatState', data: { channel_id: 'shared' } })
     await history(socket, [message(1, 'shared')])
     expect(wrapper.find('.chat-message').exists()).toBe(true)
 
+    await navigate('/chat/channels/manage')
     await wrapper.get('[aria-label="Leave Shared"]').trigger('click')
     await flushPromises()
     expect(put).toHaveBeenNthCalledWith(2, '/chat/channels/unsubscribe', { channel_id: 'shared' })
-    expect(wrapper.findAll('.channel-button').map((button) => button.text())).toEqual(['General'])
-    expect(wrapper.get('[aria-current="true"]').text()).toBe('General')
     expect(wrapper.find('.chat-message').exists()).toBe(false)
     expect(wrapper.find('[aria-label="Join Shared"]').exists()).toBe(true)
+    await navigate('/chat')
+    expect(wrapper.findAll('.channel-button').map((button) => button.text())).toEqual(['General'])
+    expect(wrapper.get('[aria-current="true"]').text()).toBe('General')
+    expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('Keep this draft')
+    expect(TestSocket.instances).toHaveLength(1)
   })
 
   it('keeps membership after a failed leave and discards stale history across a successful leave and rejoin', async () => {
@@ -165,22 +210,23 @@ describe('ChatView', () => {
     const socket = await start()
     socket.open()
     await flushPromises()
-    await click('Manage channels')
+    await navigate('/chat/channels/manage')
     await wrapper.get('[aria-label="Leave Shared"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('Could not leave Shared')
-    expect(wrapper.get('[aria-current="true"]').text()).toBe('Shared')
+    expect(wrapper.find('[aria-label="Leave Shared"]').exists()).toBe(true)
     await wrapper.get('[aria-label="Leave Shared"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[aria-current="true"]').exists()).toBe(false)
     await wrapper.get('[aria-label="Join Shared"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[aria-current="true"]').text()).toBe('Shared')
+    expect(wrapper.find('[aria-label="Leave Shared"]').exists()).toBe(true)
     expect(socket.sent).toHaveLength(1)
     await history(socket, [message(1, 'shared')])
     expect(wrapper.find('.chat-message').exists()).toBe(false)
     expect(socket.sent).toHaveLength(2)
     await history(socket, [message(2, 'shared')])
+    await navigate('/chat')
     expect(wrapper.get('.chat-message').text()).toContain('Message 2')
   })
 
@@ -189,10 +235,12 @@ describe('ChatView', () => {
       .spyOn(axios, 'post')
       .mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce({ data: channel('movie-night', 'Movie Night!') })
-    const socket = await start()
+    const socket = await start(undefined, '/chat/channels/new')
+    expect(wrapper.find('[aria-label="Chat channels"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="Conversation"]').exists()).toBe(false)
+    expect(wrapper.find('.member-list').exists()).toBe(false)
     expect(axios.get).toHaveBeenCalledWith('/chat/channels', { params: { subscribed: true } })
     expect(new URL(socket.url).searchParams.get('auth_token')).toBe('test&token')
-    await click('Create channel')
     await wrapper.get('#channel-name').setValue('Movie Night!')
     await wrapper.get('.channel-form').trigger('submit')
     await flushPromises()
@@ -207,6 +255,8 @@ describe('ChatView', () => {
     })
     expect(wrapper.get('[aria-current="true"]').text()).toBe('Movie Night!')
     expect(wrapper.find('.channel-form').exists()).toBe(false)
+    expect(router.currentRoute.value.name).toBe('chat-home')
+    expect(TestSocket.instances).toHaveLength(1)
     expect(socket.sent).toEqual([])
     socket.open()
     await flushPromises()

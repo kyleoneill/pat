@@ -4,6 +4,7 @@ export default [
     children: [
       {
         path: 'connections',
+        meta: { sidebar: { label: 'Connections', order: 2 } },
         children: [
           {
             path: '',
@@ -13,6 +14,7 @@ export default [
           {
             path: 'new',
             name: 'create-connections-games',
+            meta: { sidebar: { label: 'Create Connections', order: 0 } },
             component: () => import('../views/games/CreateConnectionsGame.vue')
           },
           {

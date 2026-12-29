@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
 import { getAllReminders, getAllReminderCategories, deleteReminderById } from '@/api/reminders_api'
 import ReminderCards from '@/components/reminders/ReminderCards.vue'
 import type { Reminder, ReminderCategory } from '@/models/reminder_interfaces'
@@ -89,10 +88,6 @@ loading.value = false;
 
 <template>
   <div class="reminders">
-    <div class="section-header">
-      <RouterLink class="button" to="/reminders/new">Create Reminder</RouterLink>
-      <RouterLink class="button" to="/reminders/category/new">Create Category</RouterLink>
-    </div>
     <div>
       <h1>Reminders</h1>
       <h2 v-if="reminders.size === 0">No Reminders Set</h2>

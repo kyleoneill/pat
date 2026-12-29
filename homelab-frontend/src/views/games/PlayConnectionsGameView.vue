@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import type { Ref } from 'vue';
   import { ref } from 'vue';
-  import { RouterLink, useRoute } from 'vue-router';
+  import { useRoute } from 'vue-router';
 
   import type { ScrambledGame } from "@/models/games_interfaces";
 
@@ -126,9 +126,6 @@
 </script>
 
 <template>
-  <div class="section-header">
-    <RouterLink class="button" to="/games/connections">Back</RouterLink>
-  </div>
   <div v-if="currentGame !== undefined">
     <h2>{{currentGame.puzzle_name}}</h2>
     <h4>Known Categories</h4>

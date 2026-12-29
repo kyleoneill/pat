@@ -1,7 +1,6 @@
 <script setup lang="ts">
   import type { Ref } from 'vue';
 
-  import { RouterLink } from 'vue-router';
   import { ref } from 'vue';
 
   import type { ListedConnectionGame } from '@/models/games_interfaces';
@@ -30,9 +29,6 @@
 </script>
 
 <template>
-  <div class="section-header">
-    <RouterLink class="button" to="/games/connections/new">Create Connections</RouterLink>
-  </div>
   <div>
     <h2>Connection Games</h2>
     <div v-if="!loading">

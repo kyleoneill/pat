@@ -1,5 +1,4 @@
 <script setup lang="ts">
-  import { RouterLink } from 'vue-router';
   import type { Ref } from 'vue'
   import { ref } from 'vue';
 
@@ -34,9 +33,6 @@
 </script>
 
 <template>
-  <div class="section-header">
-    <RouterLink class="button" to="/games/connections">Back</RouterLink>
-  </div>
   <div>
     <!-- TODO: This is pretty ugly :) Should make it look nicer -->
     <h2>Create Connections Game</h2>

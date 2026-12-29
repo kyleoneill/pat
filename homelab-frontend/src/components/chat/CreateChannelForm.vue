@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { ChatChannelType, type CreateChatChannelData } from '@/models/chat_interfaces'
 
 defineProps<{ saving: boolean; error: string }>()
-const emit = defineEmits<{ create: [data: CreateChatChannelData]; cancel: [] }>()
+const emit = defineEmits<{ create: [data: CreateChatChannelData] }>()
 const name = ref('')
 const slug = ref('')
 
@@ -39,7 +39,6 @@ function submit() {
         <button type="submit" :disabled="!name.trim() || !slug.trim()">
           {{ saving ? 'Creating…' : 'Create' }}
         </button>
-        <button type="button" @click="emit('cancel')">Cancel</button>
       </div>
     </fieldset>
   </form>

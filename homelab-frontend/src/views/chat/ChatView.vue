@@ -1,25 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { isAxiosError } from 'axios'
-import { createChatChannel, listChatChannels } from '@/api/chat_api'
 import ChatMessage from '@/components/chat/ChatMessage.vue'
-import CreateChannelForm from '@/components/chat/CreateChannelForm.vue'
-import ManageChannels from '@/components/chat/ManageChannels.vue'
 import MessageInput from '@/components/chat/MessageInput.vue'
-import type { ChatChannel, CreateChatChannelData } from '@/models/chat_interfaces'
 import { globalState } from '@/stores/store'
-import { useChatMessages } from './useChatMessages'
+import { useChat } from './chat_context'
 
 const OLDER_MESSAGES_THRESHOLD = 120
 
-const channels = ref<ChatChannel[]>([])
-const channelId = ref<string | null>(null)
-const listing = ref(false)
-const listError = ref('')
-const creating = ref(false)
-const managing = ref(false)
-const saving = ref(false)
-const createError = ref('')
+const { channels, channelId, listing, listError, loadChannels, chatMessages } = useChat()
 const timeline = ref<HTMLDivElement | null>(null)
 let lastScrollTop = 0
 const selectedChannel = computed(() =>
@@ -48,10 +36,8 @@ const {
   sending,
   reconnect,
   loadHistory,
-  sendMessage,
-  forgetChannel,
-  resumeChannel
-} = useChatMessages(channelId, globalState.token)
+  sendMessage
+} = chatMessages
 
 const rows = computed(() =>
   messages.value.map((message, index, list) => {
@@ -70,60 +56,6 @@ const rows = computed(() =>
     }
   })
 )
-
-async function loadChannels() {
-  listing.value = true
-  listError.value = ''
-  try {
-    const { data } = await listChatChannels({ subscribed: true })
-    const byId = new Map(data.map((channel) => [channel._id, channel]))
-    // A channel may have been created while the list request was in flight.
-    for (const channel of channels.value) {
-      if (!byId.has(channel._id)) byId.set(channel._id, channel)
-    }
-    channels.value = [...byId.values()]
-    channelId.value ??= channels.value[0]?._id ?? null
-  } catch {
-    listError.value = 'Could not load your channels.'
-  } finally {
-    listing.value = false
-  }
-}
-
-async function createChannel(data: CreateChatChannelData) {
-  if (saving.value) return
-  saving.value = true
-  createError.value = ''
-  try {
-    const { data: channel } = await createChatChannel(data)
-    channels.value = [...channels.value.filter(({ _id }) => _id !== channel._id), channel]
-    channelId.value = channel._id
-    creating.value = false
-  } catch (error) {
-    createError.value = isAxiosError<{ msg?: string }>(error)
-      ? error.response?.data?.msg || 'Could not create the channel. Try again.'
-      : 'Could not create the channel. Try again.'
-  } finally {
-    saving.value = false
-  }
-}
-
-function openCreateForm() {
-  createError.value = ''
-  creating.value = true
-}
-
-function addJoinedChannel(channel: ChatChannel) {
-  resumeChannel(channel._id)
-  channels.value = [...channels.value.filter(({ _id }) => _id !== channel._id), channel]
-  channelId.value ??= channel._id
-}
-
-function removeLeftChannel(id: string) {
-  forgetChannel(id)
-  channels.value = channels.value.filter(({ _id }) => _id !== id)
-  if (channelId.value === id) channelId.value = channels.value[0]?._id ?? null
-}
 
 function handleTimelineScroll(event: Event) {
   const area = event.currentTarget as HTMLDivElement
@@ -168,7 +100,13 @@ watch([channelId, messages], async ([id, current], [previousId, previous]) => {
   lastScrollTop = Math.max(0, updated.scrollTop)
 })
 
-onMounted(loadChannels)
+onMounted(() => {
+  const area = timeline.value
+  if (area) {
+    area.scrollTop = area.scrollHeight
+    lastScrollTop = Math.max(0, area.scrollTop)
+  }
+})
 </script>
 
 <template>
@@ -176,24 +114,10 @@ onMounted(loadChannels)
     <!-- Chat channel sidebar -->
     <nav class="channel-list" aria-label="Chat channels">
       <h2>Channels</h2>
-      <div class="channel-actions">
-        <button type="button" :disabled="creating || managing" @click="openCreateForm">
-          Create channel
-        </button>
-        <button
-          type="button"
-          :disabled="creating || managing || listing"
-          :aria-expanded="managing"
-          @click="managing = true"
-        >
-          Manage channels
-        </button>
-      </div>
-      <hr />
       <p v-if="listing" role="status">Loading channels…</p>
       <div v-if="listError" role="alert">
         <p>{{ listError }}</p>
-        <button type="button" :disabled="managing" @click="loadChannels">Retry</button>
+        <button type="button" @click="loadChannels">Retry</button>
       </div>
       <ul>
         <li v-for="channel in channels" :key="channel._id">
@@ -215,23 +139,6 @@ onMounted(loadChannels)
       <div v-else-if="connection === 'disconnected'" class="connection-status" role="status">
         Chat is disconnected. <button type="button" @click="reconnect">Reconnect</button>
       </div>
-      
-      <!-- Channel management views -->
-      <CreateChannelForm
-        v-if="creating"
-        :saving="saving"
-        :error="createError"
-        @create="createChannel"
-        @cancel="creating = false"
-      />
-      <ManageChannels
-        v-if="managing"
-        :channels="channels"
-        :user-id="globalState.currentUser?.id"
-        @joined="addJoinedChannel"
-        @left="removeLeftChannel"
-        @close="managing = false"
-      />
 
       <!-- Main chat view when a channel is selected -->
       <template v-if="selectedChannel">
@@ -255,11 +162,15 @@ onMounted(loadChannels)
           </ol>
         </div>
         <p v-if="sendError" role="alert">{{ sendError }}</p>
-        <MessageInput v-model="draft" :channel-name="selectedChannel.name || selectedChannel.slug" :can-send="canSend" :sending="sending" @send="sendMessage" />
+        <MessageInput
+          v-model="draft"
+          :channel-name="selectedChannel.name || selectedChannel.slug"
+          :can-send="canSend"
+          :sending="sending"
+          @send="sendMessage"
+        />
       </template>
-      <p v-else-if="!listing && !listError && !creating && !managing">
-        Create or join a channel to start chatting.
-      </p>
+      <p v-else-if="!listing && !listError">Create or join a channel to start chatting.</p>
     </section>
 
     <!-- Show subscribers for the current channel -->
@@ -276,17 +187,6 @@ onMounted(loadChannels)
 </template>
 
 <style scoped>
-/* Let Chat use the viewport while keeping the navigation at its intrinsic width. */
-:global(#app:has(.chat-container)) {
-  display: block;
-}
-:global(.app:has(.chat-container)) {
-  grid-template-columns: max-content minmax(0, 1fr);
-}
-:global(main:has(> .chat-container)) {
-  min-width: 0;
-  container-type: inline-size;
-}
 .chat-container {
   display: grid;
   grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
@@ -307,15 +207,6 @@ onMounted(loadChannels)
 }
 .channel-list ul {
   margin-top: 0.75rem;
-}
-.channel-list hr {
-  margin: 1rem 0 1rem 0;
-}
-
-.channel-actions {
-  display: grid;
-  gap: 0.35rem;
-  margin-top: 0.5rem;
 }
 .channel-button {
   width: 100%;
