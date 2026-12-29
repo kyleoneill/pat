@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import * as api from '@/api/health_api'
 import ExerciseAmountEditor from '@/components/health/ExerciseAmountEditor.vue'
+import ConfirmationModal from '@/components/shared/ConfirmationModal.vue'
+import { useConfirmation } from '@/composables/useConfirmation'
 import { bodyParts } from '@/models/health_interfaces'
 import type {
   BodyPart,
@@ -46,6 +48,27 @@ const orderedWorkouts = computed(() =>
 const sectionLabel = computed(
   () => ({ workouts: 'workout', groups: 'exercise group', exercises: 'exercise' })[section.value]
 )
+const itemType = computed(
+  () =>
+    ({
+      workouts: 'Workout',
+      groups: 'Exercise Group',
+      exercises: 'Exercise'
+    })[section.value]
+)
+const { confirmation, confirm, respond } = useConfirmation()
+
+function recordLabel(id: string) {
+  const records =
+    section.value === 'exercises'
+      ? exercises.value
+      : section.value === 'groups'
+        ? groups.value
+        : workouts.value
+  const record = records.find((record) => record._id === id)
+  if (!record) return id
+  return 'name' in record ? record.name : workoutDate(record.date_time)
+}
 
 async function load() {
   loading.value = true
@@ -129,9 +152,14 @@ async function save() {
     return
   }
 
+  const id = editingId.value
+  if (
+    id &&
+    !(await confirm({ action: 'update', itemType: itemType.value, itemName: recordLabel(id) }))
+  )
+    return
   busy.value = true
   try {
-    const id = editingId.value
     if (section.value === 'exercises') {
       const data = { name: name.value.trim(), body_part: bodyPart.value }
       const response = id
@@ -174,7 +202,7 @@ function exerciseInUse(id: string) {
   )
 }
 
-async function remove(id: string, label: string) {
+async function remove(id: string) {
   if (busy.value) return
   if (section.value === 'exercises' && exerciseInUse(id)) {
     toaster.warning({
@@ -182,7 +210,8 @@ async function remove(id: string, label: string) {
     })
     return
   }
-  if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return
+  if (!(await confirm({ action: 'delete', itemType: itemType.value, itemName: recordLabel(id) })))
+    return
   busy.value = true
   try {
     if (section.value === 'exercises') {
@@ -220,6 +249,12 @@ onMounted(load)
 
 <template>
   <section class="health">
+    <ConfirmationModal
+      v-if="confirmation"
+      v-bind="confirmation"
+      @confirm="respond(true)"
+      @cancel="respond(false)"
+    />
     <h2>Health</h2>
     <div>
       <h3>Nutrition</h3>
@@ -343,9 +378,9 @@ onMounted(load)
               </button>
               <button
                 type="button"
-                class="button"
+                class="button delete-button"
                 :disabled="busy || exerciseInUse(exercise._id)"
-                @click="remove(exercise._id, exercise.name)"
+                @click="remove(exercise._id)"
               >
                 Delete
               </button>
@@ -374,12 +409,7 @@ onMounted(load)
               <button type="button" class="button" :disabled="busy" @click="openForm(group)">
                 Edit
               </button>
-              <button
-                type="button"
-                class="button"
-                :disabled="busy"
-                @click="remove(group._id, group.name)"
-              >
+              <button type="button" class="button delete-button" :disabled="busy" @click="remove(group._id)">
                 Delete
               </button>
             </div>
@@ -404,12 +434,7 @@ onMounted(load)
               <button type="button" class="button" :disabled="busy" @click="openForm(workout)">
                 Edit
               </button>
-              <button
-                type="button"
-                class="button"
-                :disabled="busy"
-                @click="remove(workout._id, 'this workout')"
-              >
+              <button type="button" class="button delete-button" :disabled="busy" @click="remove(workout._id)">
                 Delete
               </button>
             </div>

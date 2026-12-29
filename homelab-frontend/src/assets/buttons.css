@@ -27,6 +27,10 @@ button,
   transition: none;
 }
 
+.delete-button {
+  background-color: var(--danger-text-2);
+}
+
 button[aria-pressed='true'],
 button[aria-current='true'],
 .button[aria-pressed='true'],

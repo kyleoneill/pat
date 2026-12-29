@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import HealthView from '../HealthView.vue'
 import * as api from '@/api/health_api'
+import { stubDialogs } from '@/components/shared/__tests__/dialog_helpers'
 
 vi.mock('@/api/health_api', () => ({
   getAllExercises: vi.fn(),
@@ -41,6 +42,7 @@ const workout = {
   workout_length: 30
 }
 let wrapper: VueWrapper
+let restoreDialogs: () => void
 
 async function start() {
   wrapper = mount(HealthView, { global: { plugins: [createPinia()] } })
@@ -55,6 +57,7 @@ async function click(text: string) {
 }
 
 beforeEach(() => {
+  restoreDialogs = stubDialogs()
   vi.resetAllMocks()
   vi.mocked(api.getAllExercises).mockResolvedValue({ data: [exercise] } as Awaited<
     ReturnType<typeof api.getAllExercises>
@@ -69,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   wrapper?.unmount()
+  restoreDialogs()
   vi.restoreAllMocks()
 })
 
@@ -121,6 +125,12 @@ describe('Health workflows', () => {
     await wrapper.get('#health-name').setValue('Push routine')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
+    expect(api.updateExerciseGroup).not.toHaveBeenCalled()
+    expect(wrapper.get('dialog').text()).toContain(
+      "Are you sure you want to update Exercise Group 'Push day'?"
+    )
+    await wrapper.get('dialog form').trigger('submit')
+    await flushPromises()
     expect(api.updateExerciseGroup).toHaveBeenCalledWith(group._id, {
       name: 'Push routine',
       exercises: group.exercises
@@ -166,10 +176,13 @@ describe('Health workflows', () => {
     await click('Edit')
     await wrapper.get('#health-duration').setValue('45')
     await wrapper.get('form').trigger('submit')
+    expect(api.updateWorkout).not.toHaveBeenCalled()
+    await wrapper.get('dialog form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('Your changes are still here')
     expect((wrapper.get('#health-duration').element as HTMLInputElement).value).toBe('45')
     await wrapper.get('form').trigger('submit')
+    await wrapper.get('dialog form').trigger('submit')
     await flushPromises()
     expect(api.updateWorkout).toHaveBeenLastCalledWith(workout._id, {
       exercises: group.exercises,
@@ -196,15 +209,18 @@ describe('Health workflows', () => {
   })
 
   it('deletes a workout only after confirmation and removes it from the log', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     vi.mocked(api.deleteWorkout).mockResolvedValue(
       {} as Awaited<ReturnType<typeof api.deleteWorkout>>
     )
     await start()
     await click('Delete')
     expect(api.deleteWorkout).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
+    expect(wrapper.get('dialog').text()).toContain('Are you sure you want to delete Workout')
+    await click('Cancel')
+    expect(api.deleteWorkout).not.toHaveBeenCalled()
     await click('Delete')
+    await wrapper.get('dialog form').trigger('submit')
+    await flushPromises()
     expect(api.deleteWorkout).toHaveBeenCalledWith(workout._id)
     expect(wrapper.text()).toContain('No workouts logged yet.')
   })
